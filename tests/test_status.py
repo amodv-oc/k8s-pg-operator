@@ -227,6 +227,10 @@ def test_created_database_reports_not_adopted() -> None:
     assert status["ungrantedObjects"] == {"count": 0, "sample": []}
 
 
+def test_status_keeps_the_names_the_resource_created() -> None:
+    assert _db_status(created_databases=["orders"])["createdDatabases"] == ["orders"]
+
+
 def test_adopted_database_reports_adoption_and_stays_synced() -> None:
     status = _db_status(
         adopted=True,
@@ -270,3 +274,108 @@ def test_unmanageable_owner_blocks_synced_and_names_the_owner() -> None:
     assert conditions["Synced"]["reason"] == "OwnerNotManageable"
     assert "rdsadmin" in conditions["Synced"]["message"]
     assert status["unmanageableOwners"] == ["rdsadmin"]
+
+
+def test_settings_only_the_owner_may_change_block_synced_and_are_named() -> None:
+    status = _db_status(
+        adopted=True,
+        unmanageable_owners=["rdsadmin"],
+        owner_denied=["connectionLimit 40", "comment", "comment on schema app"],
+    )
+    conditions = _by_type(status)
+    assert conditions["Synced"]["status"] == "False"
+    assert conditions["Synced"]["reason"] == "OwnerNotManageable"
+    assert "rdsadmin" in conditions["Synced"]["message"]
+    assert "connectionLimit 40, comment, comment on schema app" in conditions["Synced"]["message"]
+
+
+def test_a_refused_schema_comment_alone_is_reported() -> None:
+    # Its owner already gives PUBLIC everything, so it is not listed as unmanageable.
+    conditions = _by_type(_db_status(adopted=True, owner_denied=["comment on schema app"]))
+    assert conditions["Synced"]["reason"] == "OwnerNotManageable"
+    assert "comment on schema app" in conditions["Synced"]["message"]
+
+
+# ---------------------------------------------------------------------------
+# the adoption decision
+# ---------------------------------------------------------------------------
+
+_EXISTS = SimpleNamespace(owner="legacy_app")
+
+
+def _decide(status: dict[str, Any], database: str, *, exists: bool) -> Any:
+    from pg_operator.reconcile.database import _decide_adoption
+
+    return _decide_adoption(status, database, _EXISTS if exists else None)  # type: ignore[arg-type]
+
+
+def test_a_first_pass_creates_a_missing_database_and_adopts_an_existing_one() -> None:
+    created = _decide({}, "orders", exists=False)
+    assert (created.adopted, created.decided, created.created) == (False, True, ["orders"])
+
+    adopted = _decide({}, "orders", exists=True)
+    assert (adopted.adopted, adopted.decided, adopted.created) == (True, True, [])
+    assert adopted.adopted_at
+
+
+def test_a_recorded_decision_stands() -> None:
+    created = _decide({"databaseName": "orders", "createdDatabases": ["orders"]}, "orders", exists=True)
+    assert (created.adopted, created.decided) == (False, False)
+
+    status = {"databaseName": "orders", "adopted": True, "adoptedAt": "2026-12-09T00:00:00Z"}
+    adopted = _decide(status, "orders", exists=True)
+    assert (adopted.adopted, adopted.adopted_at, adopted.decided) == (True, "2026-12-09T00:00:00Z", False)
+
+
+def test_a_resource_reconciled_before_adoption_existed_created_its_database() -> None:
+    decision = _decide({"databaseName": "orders"}, "orders", exists=True)
+    assert (decision.adopted, decision.decided, decision.created) == (False, False, ["orders"])
+
+
+def test_pointing_back_at_a_database_the_resource_created_does_not_adopt_it() -> None:
+    # orders was created, the resource moved to orders_v2, and now moves back.
+    status = {"databaseName": "orders_v2", "createdDatabases": ["orders", "orders_v2"]}
+    decision = _decide(status, "orders", exists=True)
+    assert (decision.adopted, decision.adopted_at, decision.decided) == (False, None, True)
+
+    # The same when the first name was recorded before createdDatabases existed.
+    moved = _decide({"databaseName": "orders"}, "orders_v2", exists=False)
+    assert moved.created == ["orders", "orders_v2"]
+    assert _decide({"databaseName": "orders_v2", "createdDatabases": moved.created}, "orders", exists=True).adopted is False
+
+
+def test_an_adopted_database_is_adopted_again_after_a_detour() -> None:
+    # legacy was adopted, never created: coming back to it adopts it afresh.
+    status = {"databaseName": "orders", "createdDatabases": ["orders"]}
+    decision = _decide(status, "legacy", exists=True)
+    assert (decision.adopted, decision.decided, decision.created) == (True, True, ["orders"])
+
+
+async def test_recording_a_decision_clears_what_the_previous_database_left() -> None:
+    from pg_operator.constants import PLURAL_DATABASE
+    from pg_operator.reconcile.database import _record_adoption
+
+    from .fakes import FakeK8sClient
+
+    k8s = FakeK8sClient()
+    obj = {
+        "metadata": {"name": "orders", "namespace": "team-a"},
+        "status": {
+            "databaseName": "legacy",
+            "adopted": True,
+            "adoptedAt": "2026-12-09T00:00:00Z",
+            "managedSchemas": ["reports"],
+            "managedExtensions": ["pgcrypto"],
+            "managedParameters": ["work_mem"],
+            "phase": "Ready",
+        },
+    }
+    k8s.custom.add(obj, PLURAL_DATABASE)
+    decision = _decide(obj["status"], "orders_v2", exists=False)
+
+    await _record_adoption(SimpleNamespace(k8s=k8s), "team-a", "orders", "orders_v2", decision)  # type: ignore[arg-type]
+
+    # A pass that now creates orders_v2 and fails must not find it adopted.
+    assert obj["status"] == {"databaseName": "orders_v2", "createdDatabases": ["orders_v2"], "phase": "Ready"}
+    retry = _decide(obj["status"], "orders_v2", exists=True)
+    assert (retry.adopted, retry.decided) == (False, False)

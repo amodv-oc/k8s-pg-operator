@@ -184,10 +184,23 @@ created. An owner it cannot act as, such as a superuser or a role another
 role created, is reported in `status.unmanageableOwners`, and the objects it
 owns in `status.ungrantedObjects`.
 
+Some of what a spec can state only the owner may change: `connectionLimit`,
+`comment`, `revokePublicConnect`, and a schema's `comment`. When the managing
+role cannot act as that owner, these are left unapplied and named in the
+`OwnerNotManageable` condition message. The rest of the pass still converges,
+and they are applied once the managing role is given membership of the owner.
+
 The decision is permanent, and it is written to status before anything is
 created. A pass that creates a database and then fails is therefore never
 mistaken for an adoption. A resource reconciled before adoption existed has
 no `adopted` field and stays a created database.
+
+Changing `databaseName` makes the decision again, for the new name. Every
+name the resource created is kept in `status.createdDatabases`, so pointing
+it back at a database it created earlier does not adopt that database, and
+`retentionPolicy: DROP` still applies to it. What status records for the
+previous database (`managedSchemas`, `managedExtensions`,
+`managedParameters`) is not carried over to the new one.
 
 Two consequences follow from leaving ownership alone. First, an `OWNER`-level
 `PostgresUser` can create objects in an adopted database but cannot `ALTER`

@@ -263,6 +263,12 @@ spec:
                     and its existing settings are left alone, and it is never
                     dropped.
                 adoptedAt: { type: string }
+                createdDatabases:
+                  type: array
+                  items: { type: string }
+                  description: >-
+                    Every database name this resource has created. Pointing
+                    the resource back at one of them does not adopt it.
                 databaseOwner:
                   type: string
                   description: The role that owns the database, as observed.

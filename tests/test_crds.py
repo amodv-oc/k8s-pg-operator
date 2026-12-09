@@ -411,6 +411,12 @@ def test_database_reports_adoption_in_status_and_printer_columns() -> None:
     assert columns["Adopted"] == {"name": "Adopted", "type": "boolean", "jsonPath": ".status.adopted"}
     status = version["schema"]["openAPIV3Schema"]["properties"]["status"]["properties"]
     assert status["adopted"]["type"] == "boolean"
-    for key in ("adoptedSchemas", "adoptedExtensions", "managedParameters", "unmanageableOwners"):
+    for key in (
+        "createdDatabases",
+        "adoptedSchemas",
+        "adoptedExtensions",
+        "managedParameters",
+        "unmanageableOwners",
+    ):
         assert status[key]["type"] == "array", key
     assert set(status["ungrantedObjects"]["properties"]) == {"count", "sample"}

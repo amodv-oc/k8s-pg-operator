@@ -332,6 +332,132 @@ async def test_an_owner_the_operator_cannot_act_as_is_reported(ctx, k8s, legacy:
     assert "app.orders" not in str(status["ungrantedObjects"])
 
 
+def _point_at(obj: dict[str, Any], database: str, generation: int, **spec: Any) -> None:
+    obj["spec"] = {"instanceRef": obj["spec"]["instanceRef"], "databaseName": database, **spec}
+    obj["metadata"]["generation"] = generation
+
+
+async def test_pointing_back_at_a_database_it_created_does_not_adopt_it(
+    ctx, k8s, cleanup, legacy: Legacy, unique, pools, endpoint
+) -> None:
+    databases, roles = cleanup
+    first = f"adopt_back_{unique}"
+    databases.append(first)
+    roles.extend([f"{first}_owner", f"{first}_rw", f"{first}_ro"])
+    obj = db_resource(first, retentionPolicy="DROP", parameters={"work_mem": "4MB"})
+    k8s.custom.add(obj, PLURAL_DATABASE)
+    status = await run_db(ctx, obj)
+    assert status["createdDatabases"] == [first]
+    assert status["managedParameters"] == ["work_mem"]
+
+    # On to the legacy database, which has a work_mem of its own. That the
+    # operator set one on the database it came from says nothing about this one.
+    _point_at(obj, legacy.database, 2, retentionPolicy="DROP")
+    status = await run_db(ctx, obj)
+    assert status["adopted"] is True
+    assert status["managedParameters"] == []
+    async with pools.connection(endpoint) as conn:
+        assert (await pgdb.get_database_parameters(conn, legacy.database))["work_mem"] == "8MB"
+
+    # And back: the database is there, but this resource is what created it.
+    _point_at(obj, first, 3, retentionPolicy="DROP")
+    status = await run_db(ctx, obj)
+    assert status["adopted"] is False
+    assert status["adoptedAt"] is None
+    assert status["createdDatabases"] == [first]
+    assert status["retentionPolicy"] == "DROP"
+
+    await teardown_database(ctx, obj)
+    async with pools.connection(endpoint) as conn:
+        assert await pgdb.get_database(conn, first) is None
+        assert await pgdb.get_database(conn, legacy.database) is not None
+
+
+async def test_a_database_created_after_leaving_an_adopted_one_is_not_adopted(
+    ctx, k8s, cleanup, legacy: Legacy, unique, pools, endpoint, monkeypatch
+) -> None:
+    from pg_operator.errors import ReconcileFailure
+    from pg_operator.reconcile import database as reconciler
+
+    obj = _resource(legacy)
+    k8s.custom.add(obj, PLURAL_DATABASE)
+    assert (await run_db(ctx, obj))["adopted"] is True
+
+    databases, roles = cleanup
+    fresh = f"adopt_next_{unique}"
+    databases.append(fresh)
+    roles.extend([f"{fresh}_owner", f"{fresh}_rw", f"{fresh}_ro"])
+    _point_at(obj, fresh, 2)
+
+    async def fail(*_args: Any, **_kwargs: Any) -> None:
+        raise ReconcileFailure("the pass fails after CREATE DATABASE")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(reconciler, "_ensure_schemas", fail)
+        with pytest.raises(ReconcileFailure):
+            await run_db(ctx, obj)
+    async with pools.connection(endpoint) as conn:
+        assert await pgdb.get_database(conn, fresh) is not None
+    # Nothing of the adopted database's record is left to be read as this one's.
+    assert "adopted" not in obj["status"]
+    assert "adoptedAt" not in obj["status"]
+
+    status = await run_db(ctx, obj)
+    assert status["adopted"] is False
+    assert status["createdDatabases"] == [fresh]
+    # A created database gets the full defaults: PUBLIC loses CONNECT.
+    assert not await _scalar(
+        pools, endpoint, None, "SELECT has_database_privilege('public', %s, 'CONNECT')", fresh
+    )
+
+
+async def test_what_only_an_unusable_owner_may_change_is_reported_not_fatal(
+    ctx, k8s, legacy: Legacy, pools, endpoint
+) -> None:
+    # A superuser's database: no non-superuser can act as its owner, on any
+    # version. Its public schema is the owner's too - through pg_database_owner
+    # from PostgreSQL 15, and as the bootstrap superuser's before that.
+    name = legacy.database
+    try:
+        owner = superuser_execute("SELECT current_user")[0][0]
+    except Exception as exc:  # noqa: BLE001 - no superuser DSN configured
+        pytest.skip(f"needs the superuser DSN: {exc}")
+    superuser_execute(f'ALTER DATABASE "{name}" OWNER TO "{owner}"')
+    try:
+        obj = db_resource(
+            name,
+            schemas=[{"name": "public", "comment": "shared"}, {"name": "app"}],
+            extensions=[{"name": "pgcrypto"}],
+            connectionLimit=40,
+            revokePublicConnect=True,
+            comment="adopted",
+        )
+        k8s.custom.add(obj, PLURAL_DATABASE)
+
+        status = await run_db(ctx, obj)
+
+        assert owner in status["unmanageableOwners"]
+        conditions = {c["type"]: c for c in status["conditions"]}
+        assert conditions["Synced"]["status"] == "False"
+        message = conditions["Synced"]["message"]
+        for unapplied in ("connectionLimit 40", "revokePublicConnect", "comment", "comment on schema public"):
+            assert unapplied in message, message
+        async with pools.connection(endpoint) as conn:
+            state = await pgdb.get_database(conn, name)
+            assert state is not None and state.connection_limit == -1
+            assert await fetch_scalar(
+                conn, sql.SQL("SELECT has_database_privilege('public', %s, 'CONNECT')"), (name,)
+            )
+        # The application's own table still got its grants.
+        async with pools.connection(endpoint, name) as conn:
+            assert await fetch_scalar(
+                conn, sql.SQL("SELECT has_table_privilege(%s, 'app.orders', 'SELECT')"), (f"{name}_ro",)
+            )
+    finally:
+        # Back to the application, so the fixtures can drop what they made.
+        superuser_execute(f'ALTER DATABASE "{name}" OWNER TO "{legacy.app}"')
+
+
 
 # --- replication between adopted databases ---------------------------------
 

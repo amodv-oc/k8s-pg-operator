@@ -26,7 +26,9 @@ owner, its existing schemas' owners, PUBLIC's privileges and its existing
 settings are left as they are, the schemas and extensions it already had are
 recorded as adopted rather than managed, and it is never dropped. The decision
 is written to status before anything is created, so a pass that creates a
-database and then fails is never mistaken for an adoption on the next one.
+database and then fails is never mistaken for an adoption on the next one, and
+every name the resource created is kept in ``status.createdDatabases``, so
+pointing it back at one of them does not adopt it either.
 """
 
 from __future__ import annotations
@@ -39,7 +41,7 @@ from psycopg import AsyncConnection, sql
 
 from .. import status as st
 from ..constants import DROP, PLURAL_DATABASE
-from ..errors import ConfigurationError, ReconcileFailure
+from ..errors import ConfigurationError, InsufficientPrivilege, ReconcileFailure
 from ..k8s.resources import patch_status
 from ..models import (
     DatabasePolicy,
@@ -106,8 +108,13 @@ class DatabaseResult:
     adopted_extensions: list[str] = field(default_factory=list)
     #: Database parameters the operator itself set.
     managed_parameters: list[str] = field(default_factory=list)
+    #: Every database name this resource has created, this one included.
+    created_databases: list[str] = field(default_factory=list)
     #: Owners of the adopted database or its objects the managing role cannot act as.
     unmanageable_owners: list[str] = field(default_factory=list)
+    #: What the spec states that was left unapplied on an adopted database,
+    #: because only an owner the managing role cannot act as may change it.
+    owner_denied: list[str] = field(default_factory=list)
     ungranted: UngrantedObjects = field(default_factory=UngrantedObjects)
     #: What this pass created, for classifying managed against adopted.
     created_schemas: set[str] = field(default_factory=set)
@@ -147,17 +154,25 @@ async def reconcile_database(
     async with ctx.connect(instance) as conn:
         current = str(await fetch_scalar(conn, sql.SQL("SELECT current_user")))
         state = await db.get_database(conn, database)
-        adopted, adopted_at, decided = _decide_adoption(existing_status, database, state)
-        if decided:
+        adoption = _decide_adoption(existing_status, database, state)
+        if adoption.decided:
             # Before CREATE DATABASE, and before anything else can fail: a pass
             # that created the database and then failed would otherwise leave
             # the next pass looking at an existing database with no record.
-            await _record_adoption(ctx, namespace, name, database, adopted_at)
+            await _record_adoption(ctx, namespace, name, database, adoption)
+            # What status says the operator manages describes the database it
+            # named until now, and must not be read as a record of this one.
+            existing_status = {
+                key: value
+                for key, value in existing_status.items()
+                if key not in _PER_DATABASE_RECORDS
+            }
         policy = spec.policy(
-            adopted=adopted, instance_retention=instance.spec.retention_policy
+            adopted=adoption.adopted, instance_retention=instance.spec.retention_policy
         )
-        result.adopted = adopted
-        result.adopted_at = adopted_at
+        result.adopted = adoption.adopted
+        result.adopted_at = adoption.adopted_at
+        result.created_databases = adoption.created
         result.retention = policy.retention
 
         await _ensure_group_roles(
@@ -182,12 +197,16 @@ async def reconcile_database(
             handled_owners = {state.owner}
             database_owner_usable = state.owner not in result.unmanageable_owners
             creators.extend(sorted(usable))
-        await _ensure_database(conn, spec, policy, database, roles, result, state)
+        await _ensure_database(
+            conn, spec, policy, database, roles, result, state,
+            owner_usable=database_owner_usable,
+        )
         await _apply_database_privileges(
-            conn, policy, database, roles, grant_create=database_owner_usable
+            conn, policy, database, roles, result, owner_usable=database_owner_usable
         )
         await _apply_database_attributes(
-            conn, spec, policy, database, result, existing_status
+            conn, spec, policy, database, result, existing_status,
+            owner_usable=database_owner_usable,
         )
         if not spec.set_role_for_owners:
             creators.extend(
@@ -255,25 +274,51 @@ async def reconcile_database(
     return result, instance
 
 
+#: Status fields that describe one database. A resource pointed at another
+#: database starts again without them.
+_PER_DATABASE_RECORDS = ("managedSchemas", "managedExtensions", "managedParameters")
+
+
+@dataclass(frozen=True, slots=True)
+class Adoption:
+    """Whether a resource's database is adopted, and what it has created."""
+
+    adopted: bool
+    adopted_at: str | None
+    #: Every database name this resource has created, in the order it did.
+    created: list[str]
+    #: Decided on this pass: status does not name this database yet.
+    decided: bool
+
+
 def _decide_adoption(
     existing_status: dict[str, Any], database: str, state: db.DatabaseState | None
-) -> tuple[bool, str | None, bool]:
+) -> Adoption:
     """Whether ``database`` is adopted, since when, and whether that was decided now.
 
     Status is the record: once it names this database, its answer stands - a
     resource reconciled before adoption existed has none, and stays a created
-    database. A database name status does not know (the first pass, a changed
+    database. A database name status does not name (the first pass, a changed
     ``databaseName``, a resource re-created after a RETAIN delete) is adopted
-    exactly when the database is already there.
+    exactly when the database is already there - unless this resource created
+    it under that name earlier, which ``status.createdDatabases`` remembers
+    across a change of ``databaseName`` and back.
     """
-    if existing_status.get("databaseName") == database:
-        adopted_at = existing_status.get("adoptedAt")
-        if not (existing_status.get("adopted") or adopted_at):
-            return False, None, False
-        return True, str(adopted_at) if adopted_at else None, False
+    recorded = existing_status.get("databaseName")
+    adopted_at = existing_status.get("adoptedAt")
+    recorded_adopted = bool(existing_status.get("adopted") or adopted_at)
+    created = [str(n) for n in existing_status.get("createdDatabases") or []]
+    if recorded and not recorded_adopted and recorded not in created:
+        # Recorded before createdDatabases existed.
+        created.append(str(recorded))
+
+    if recorded == database and recorded_adopted:
+        return Adoption(True, str(adopted_at) if adopted_at else None, created, False)
+    if database in created:
+        return Adoption(False, None, created, decided=recorded != database)
     if state is None:
-        return False, None, True
-    return True, st.now(), True
+        return Adoption(False, None, [*created, database], decided=True)
+    return Adoption(True, st.now(), created, decided=True)
 
 
 async def _record_adoption(
@@ -281,20 +326,28 @@ async def _record_adoption(
     namespace: str,
     name: str,
     database: str,
-    adopted_at: str | None,
+    adoption: Adoption,
 ) -> None:
     """Write the adoption decision to status ahead of the rest of the pass.
 
-    ``adopted`` itself is published with the pass's full status, so the
-    Adopted event fires on the first pass that succeeds; ``adoptedAt`` is
-    what the decision is read back from until then. ``None`` removes a stale
-    one left by a previous database name.
+    ``adoptedAt`` is what the decision is read back from; ``None`` removes one
+    left by a previous database name. ``adopted`` is removed with it, and is
+    published again with the pass's full status, so that it never outlives the
+    database it was true of and the Adopted event is held until a pass
+    succeeds. The managed records go for the same reason: they list what the
+    operator made in the database status named until now.
     """
     await patch_status(
         ctx.k8s,
         PLURAL_DATABASE,
         name,
-        {"databaseName": database, "adoptedAt": adopted_at},
+        {
+            "databaseName": database,
+            "adopted": None,
+            "adoptedAt": adoption.adopted_at,
+            "createdDatabases": adoption.created,
+            **dict.fromkeys(_PER_DATABASE_RECORDS),
+        },
         namespace,
     )
 
@@ -487,6 +540,8 @@ async def _ensure_database(
     roles: GroupRoles,
     result: DatabaseResult,
     state: db.DatabaseState | None,
+    *,
+    owner_usable: bool = True,
 ) -> None:
     if state is None:
         await db.create_database(
@@ -537,8 +592,13 @@ async def _ensure_database(
         policy.connection_limit is not None
         and state.connection_limit != policy.connection_limit
     ):
-        await db.set_database_connection_limit(conn, database, policy.connection_limit)
-        result.changes.append(f"set connection limit to {policy.connection_limit}")
+        if owner_usable:
+            await db.set_database_connection_limit(conn, database, policy.connection_limit)
+            result.changes.append(f"set connection limit to {policy.connection_limit}")
+        else:
+            # ALTER DATABASE is the owner's alone. Reported with the owner the
+            # managing role cannot act as, rather than failing the whole pass.
+            result.owner_denied.append(f"connectionLimit {policy.connection_limit}")
 
 
 async def _apply_database_privileges(
@@ -546,12 +606,18 @@ async def _apply_database_privileges(
     policy: DatabasePolicy,
     database: str,
     roles: GroupRoles,
+    result: DatabaseResult,
     *,
-    grant_create: bool = True,
+    owner_usable: bool = True,
 ) -> None:
     if policy.revoke_public_connect:
-        await db.revoke_public_database_privileges(conn, database)
-    if policy.adopted and grant_create:
+        if owner_usable:
+            await db.revoke_public_database_privileges(conn, database)
+        else:
+            # Without the owner's rights the REVOKE warns and revokes nothing,
+            # or is refused outright.
+            result.owner_denied.append("revokePublicConnect")
+    if policy.adopted and owner_usable:
         # The owner group does not own an adopted database; CREATE is the part
         # of owning it that the group's members, and replication's publication
         # and subscription, need. Skipped when the managing role cannot act as
@@ -572,6 +638,8 @@ async def _apply_database_attributes(
     database: str,
     result: DatabaseResult,
     existing_status: dict[str, Any],
+    *,
+    owner_usable: bool = True,
 ) -> None:
     previous = {str(k) for k in (existing_status.get("managedParameters") or [])}
     observed = await db.get_database_parameters(conn, database)
@@ -595,7 +663,10 @@ async def _apply_database_attributes(
     else:
         result.managed_parameters = sorted(spec.parameters)
     if spec.comment is not None:
-        await db.comment_on_database(conn, database, spec.comment)
+        if owner_usable:
+            await db.comment_on_database(conn, database, spec.comment)
+        else:
+            result.owner_denied.append("comment")
 
 
 # ---------------------------------------------------------------------------
@@ -624,7 +695,15 @@ async def _ensure_schemas(
             result.unowned_schemas.append(schema.name)
 
         if schema.comment is not None and outcome is not db.SchemaOutcome.OWNER_DENIED:
-            await db.comment_on_schema(conn, schema.name, schema.comment)
+            try:
+                await db.comment_on_schema(conn, schema.name, schema.comment)
+            except InsufficientPrivilege as exc:
+                # An adopted schema keeps its owner, and only its owner may
+                # comment on it.
+                if not options.tolerate_denied_schema_grants:
+                    raise
+                log.warning("cannot comment on schema %s: %s", schema.name, exc)
+                result.owner_denied.append(f"comment on schema {schema.name}")
 
         # Re-applied every pass: this is what makes a newly added schema
         # immediately usable by every existing member of the RW and RO groups.
@@ -948,20 +1027,23 @@ def build_status(
         divergence.append(("ImmutableFieldDrift", result.immutable_drift))
     if result.denied_parameters:
         divergence.append(("ParameterDenied", result.denied_parameters))
-    if result.unmanageable_owners:
-        divergence.append(
-            (
-                "OwnerNotManageable",
-                [
-                    "the managing role cannot act as "
-                    + ", ".join(result.unmanageable_owners)
-                    + ", owner(s) of this adopted database or of objects in its "
-                    "declared schemas, so grants on what they own cannot be made; "
-                    "grant the managing role membership of them (on RDS, roles "
-                    "the master user created already allow it)"
-                ],
+    if result.unmanageable_owners or result.owner_denied:
+        not_manageable: list[str] = []
+        if result.unmanageable_owners:
+            not_manageable.append(
+                "the managing role cannot act as "
+                + ", ".join(result.unmanageable_owners)
+                + ", owner(s) of this adopted database or of objects in its "
+                "declared schemas, so grants on what they own cannot be made; "
+                "grant the managing role membership of them (on RDS, roles "
+                "the master user created already allow it)"
             )
-        )
+        if result.owner_denied:
+            not_manageable.append(
+                "left unapplied, because only an owner the managing role cannot "
+                "act as may change it: " + ", ".join(result.owner_denied)
+            )
+        divergence.append(("OwnerNotManageable", not_manageable))
     if result.ungranted.count:
         divergence.append(
             (
@@ -1032,6 +1114,7 @@ def build_status(
         "adopted": result.adopted,
         # None removes a stale value left by an earlier database name.
         "adoptedAt": result.adopted_at,
+        "createdDatabases": result.created_databases,
         "databaseOwner": result.database_owner,
         "roles": {
             "owner": result.roles.owner,

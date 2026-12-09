@@ -384,6 +384,8 @@ async def test_degraded_warns_and_drift_still_warns_alongside(cluster, monkeypat
         # The decision was recorded by an earlier, failed pass: still announced.
         ({"databaseName": "orders", "adoptedAt": "2026-12-09T00:00:00Z"}, True, ["Adopted"]),
         ({"databaseName": "orders", "adopted": True}, True, []),
+        # True of the database this resource named before, not of this one.
+        ({"databaseName": "legacy", "adopted": True}, True, ["Adopted"]),
         ({}, False, []),
     ],
 )
@@ -413,3 +415,67 @@ async def test_adoption_is_announced_once(cluster, monkeypatch, previous, adopte
     cluster.custom.add(body, PLURAL_DATABASE)
     await handler._reconcile(body, _log)  # type: ignore[arg-type]
     assert events == expected
+
+
+def _adopting_handler(monkeypatch, seen: list[dict[str, Any]] | None = None) -> tuple[Any, list[str]]:
+    """The PostgresDB handler with a reconcile that adopts ``orders``, and its events."""
+    from types import SimpleNamespace
+
+    from pg_operator.handlers import database as handler
+    from pg_operator.postgres.privileges import GroupRoles
+    from pg_operator.reconcile.database import DatabaseResult
+
+    events: list[str] = []
+    monkeypatch.setattr(
+        kopf, "event", lambda _body, *, type, reason, message: events.append(reason)
+    )
+
+    async def fake_reconcile(_ctx: Any, obj: dict[str, Any]) -> tuple[Any, Any]:
+        if seen is not None:
+            seen.append(dict(obj.get("status") or {}))
+        result = DatabaseResult(
+            database="orders",
+            roles=GroupRoles(owner="orders_owner", read_write="orders_rw", read_only="orders_ro"),
+            adopted=True,
+        )
+        instance = SimpleNamespace(name="prod", display="prod:5432", server=SimpleNamespace(version="16"))
+        return result, instance
+
+    monkeypatch.setattr(handler, "reconcile_database", fake_reconcile)
+    return handler, events
+
+
+async def test_adoption_is_not_announced_again_when_the_status_write_fails(cluster, monkeypatch) -> None:
+    handler, events = _adopting_handler(monkeypatch)
+    body = _db()
+    cluster.custom.add(body, PLURAL_DATABASE)
+    write = cluster.custom.patch_namespaced_custom_object_status
+    failures = [ApiException(status=409, reason="Conflict")]
+
+    async def flaky(**kwargs: Any) -> Any:
+        if failures:
+            raise failures.pop()
+        return await write(**kwargs)
+
+    monkeypatch.setattr(cluster.custom, "patch_namespaced_custom_object_status", flaky)
+
+    with pytest.raises(ApiException):
+        await handler._reconcile(body, _log)  # type: ignore[arg-type]
+    assert events == []
+
+    await handler._reconcile(body, _log)  # type: ignore[arg-type]
+    await handler._reconcile(body, _log)  # type: ignore[arg-type]
+    assert events == ["Adopted"]
+
+
+async def test_a_pass_reads_the_stored_status_not_the_one_it_was_queued_with(cluster, monkeypatch) -> None:
+    """A pass that waited behind another must see what that pass recorded."""
+    seen: list[dict[str, Any]] = []
+    handler, _events = _adopting_handler(monkeypatch, seen)
+    stored = _db(databaseName="orders", createdDatabases=["orders"])
+    cluster.custom.add(stored, PLURAL_DATABASE)
+    queued = _db()  # as kopf held it before the first pass wrote anything
+
+    await handler._reconcile(queued, _log)  # type: ignore[arg-type]
+
+    assert seen == [{"databaseName": "orders", "createdDatabases": ["orders"]}]
