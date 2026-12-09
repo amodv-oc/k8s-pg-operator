@@ -8,7 +8,7 @@ import { Page } from '../components/Page'
 import { PageHeader } from '../components/PageHeader'
 import { Panel } from '../components/Panel'
 import { PhaseBadge } from '../components/PhaseBadge'
-import { Pill } from '../components/Pill'
+import { AdoptedPill, Pill } from '../components/Pill'
 import { RelativeTime } from '../components/RelativeTime'
 import { TableSkeleton } from '../components/TableSkeleton'
 import { useFilters } from '../lib/filters'
@@ -119,11 +119,14 @@ export function Databases() {
                         </Text>
                       </Table.Td>
                       <Table.Td>
-                        <Pill
-                          tone={retentionTone(db.retention_policy)}
-                          variant="outline"
-                          label={db.retention_policy ?? '—'}
-                        />
+                        <Group gap={6} wrap="nowrap">
+                          <Pill
+                            tone={retentionTone(db.retention_policy)}
+                            variant="outline"
+                            label={db.retention_policy ?? '—'}
+                          />
+                          {db.adopted && <AdoptedPill adoptedAt={db.adopted_at} />}
+                        </Group>
                       </Table.Td>
                       <Table.Td className="pgop-numeric">{db.managed_schemas.length}</Table.Td>
                       <Table.Td>

@@ -159,10 +159,57 @@ def test_illegal_schema_name_is_rejected() -> None:
 
 def test_database_flag_defaults_are_the_safe_ones() -> None:
     spec = parse_database_spec({"instanceRef": {"name": "prod"}})
-    assert spec.revoke_public_connect is True
-    assert spec.revoke_public_schema_create is True
+    policy = spec.policy(adopted=False, instance_retention="RETAIN")
+    assert policy.revoke_public_connect is True
+    assert policy.revoke_public_schema_create is True
+    assert policy.connection_limit == -1
+    assert policy.encoding == "UTF8"
+    assert policy.reassign_ownership is True
+    assert policy.alter_existing_group_roles is True
+    assert policy.reset_undeclared_parameters is True
     assert spec.set_role_for_owners is True
-    assert spec.connection_limit == -1
+
+
+def test_created_database_policy_follows_retention() -> None:
+    spec = parse_database_spec({"instanceRef": {"name": "prod"}})
+    assert spec.policy(adopted=False, instance_retention="DROP").retention == "DROP"
+    spec = parse_database_spec({"instanceRef": {"name": "prod"}, "retentionPolicy": "DROP"})
+    assert spec.policy(adopted=False, instance_retention="RETAIN").retention == "DROP"
+
+
+def test_adopted_database_policy_takes_nothing_away() -> None:
+    spec = parse_database_spec({"instanceRef": {"name": "prod"}, "retentionPolicy": "DROP"})
+    policy = spec.policy(adopted=True, instance_retention="DROP")
+    assert policy.adopted is True
+    assert policy.revoke_public_connect is False
+    assert policy.revoke_public_schema_create is False
+    assert policy.connection_limit is None
+    assert policy.encoding is None
+    assert policy.reassign_ownership is False
+    assert policy.alter_existing_group_roles is False
+    assert policy.reset_undeclared_parameters is False
+    # Adopted is always retained, whatever the spec and the instance say.
+    assert policy.retention == "RETAIN"
+
+
+def test_adopted_database_policy_honours_explicit_fields() -> None:
+    spec = parse_database_spec(
+        {
+            "instanceRef": {"name": "prod"},
+            "revokePublicConnect": True,
+            "revokePublicSchemaCreate": True,
+            "connectionLimit": 50,
+            "encoding": "UTF8",
+        }
+    )
+    policy = spec.policy(adopted=True, instance_retention="RETAIN")
+    assert policy.revoke_public_connect is True
+    assert policy.revoke_public_schema_create is True
+    assert policy.connection_limit == 50
+    assert policy.encoding == "UTF8"
+    # Explicit false is honoured on a created database too.
+    spec = parse_database_spec({"instanceRef": {"name": "prod"}, "revokePublicConnect": False})
+    assert spec.policy(adopted=False, instance_retention="RETAIN").revoke_public_connect is False
 
 
 # --- PostgresUser ----------------------------------------------------------

@@ -18,6 +18,7 @@ PostgresReplication  selected tables, replicated from a database on  (namespaced
 - [How it works](#how-it-works)
 - [The access model](#the-access-model)
 - [Full reconciliation](#full-reconciliation)
+- [Adopting an existing database](#adopting-an-existing-database)
 - [Retention](#retention)
 - [Credentials](#credentials)
 - [Install](#install)
@@ -150,6 +151,62 @@ Synced   False   ImmutableFieldDrift   encoding is UTF8, spec requests LATIN1
                                        reload to change)
 ```
 
+## Adopting an existing database
+
+A `PostgresDB` can point at a database that already exists, such as one an
+application created for itself before the operator was there. The operator
+checks whether the database exists on the first pass. If it does, the operator
+records `status.adopted: true`, emits a `Normal` event with reason `Adopted`,
+and shows `true` in the `ADOPTED` printer column. From then on it converges
+the database **additively**. It adds the group roles, the grants and anything
+new the spec declares. It takes nothing away from the users that were there
+first:
+
+| | Database the operator created | Adopted database |
+| --- | --- | --- |
+| Database and existing schema owners | reassigned to `<db>_owner` | **kept**. `<db>_owner` is granted `CREATE` on the database instead |
+| `REVOKE … FROM PUBLIC` (`revokePublicConnect`, `revokePublicSchemaCreate`) | on unless set to `false` | **off** unless set to `true` |
+| `connectionLimit`, `encoding` left unset | `-1`, `UTF8` | left alone, not checked |
+| Database parameters not in the spec | `RESET` | only those the operator set (`status.managedParameters`) are ever reset |
+| A group role name that already exists | corrected to `NOLOGIN INHERIT` | used as it is. A `LOGIN` role is refused with a permanent error: set `spec.roles` |
+| Declared schemas/extensions that already existed | `status.managedSchemas` | `status.adoptedSchemas` / `adoptedExtensions`, never dropped |
+| `retentionPolicy: DROP` | honoured | **ignored: an adopted database is always retained** |
+
+Grants on objects owned by someone else only take effect if the grantor can
+act as the owner. Otherwise PostgreSQL warns and grants nothing. So on an
+adopted database the managing role first takes membership of each owner: of
+the database, of each declared schema, and of the objects in those schemas.
+This is the same membership it already takes of the roles it creates, and it
+changes nothing about the owners themselves. It then sets default privileges
+for those owners too, so tables the application goes on creating are visible to
+`<db>_rw` and `<db>_ro`. On RDS this works for any role the master user
+created. An owner it cannot act as, such as a superuser or a role another
+role created, is reported in `status.unmanageableOwners`, and the objects it
+owns in `status.ungrantedObjects`.
+
+The decision is permanent, and it is written to status before anything is
+created. A pass that creates a database and then fails is therefore never
+mistaken for an adoption. A resource reconciled before adoption existed has
+no `adopted` field and stays a created database.
+
+Two consequences follow from leaving ownership alone. First, an `OWNER`-level
+`PostgresUser` can create objects in an adopted database but cannot `ALTER`
+the application's existing tables. To hand them over, run
+`REASSIGN OWNED BY <app_role> TO <db>_owner` in that database. Second, on a
+`PostgresReplication` with an adopted end, each table whose owner the managing
+role cannot act as is held back on its own, as `SourceTableNotReadable`,
+`SourceTableNotOwned` or `TargetOwnerNotSettable`. Everything else replicates.
+
+To adopt, set `databaseName` explicitly, so that a typo creates nothing:
+
+```yaml
+spec:
+  instanceRef: { name: prod-rds }
+  databaseName: legacy_orders
+  schemas:
+    - name: app
+```
+
 ## Retention
 
 `retentionPolicy` decides what happens to **real data**. It defaults to
@@ -157,7 +214,7 @@ Synced   False   ImmutableFieldDrift   encoding is UTF8, spec requests LATIN1
 
 | | `RETAIN` (default) | `DROP` |
 | --- | --- | --- |
-| `PostgresDB` deleted | database and group roles kept | sessions terminated, database dropped, group roles dropped |
+| `PostgresDB` deleted | database and group roles kept | sessions terminated, database dropped, group roles dropped. An [adopted](#adopting-an-existing-database) database is always kept, as is one this resource never recorded creating |
 | Schema removed from spec | kept, reported in `status.orphanedSchemas`, `Drifted` condition | `DROP SCHEMA ... CASCADE` |
 | Extension removed from spec | kept and reported | `DROP EXTENSION ... CASCADE` |
 | `PostgresUser` deleted | role and credentials Secret kept | sessions terminated, privileges cleared, role dropped, Secret and PushSecret removed |
@@ -173,7 +230,12 @@ Two safeguards apply regardless of policy:
 - **Only objects the operator created are eligible.** What it manages is
   recorded in `status.managedSchemas` / `status.managedExtensions`. A schema a
   DBA created appears in `status.unmanagedSchemas` and is never touched, even
-  under `DROP`.
+  under `DROP`. A declared schema that existed before its database was
+  adopted is recorded in `status.adoptedSchemas` and is never dropped either.
+- **Only a database the operator created is dropped.** An adopted database is
+  retained whatever the policy says. So is a database whose name this
+  resource's status does not record, for example after a resource was deleted
+  before its first pass.
 - **A `CASCADE` drop is never silent.** It is logged at warning level and noted
   in the status change list, saying whether the schema held objects.
 
@@ -486,7 +548,7 @@ open http://localhost:8081/
 | --- | --- |
 | Overview | Phase counts per kind, each a link into the matching filtered list, plus the `attention` list rendered as links |
 | Instances | Endpoint, server version, managing role and its privileges, SSL mode, retention; then every database and user on it |
-| Databases | Group roles, and **one row per schema** tagged `managed` / `orphaned` / `unmanaged` / `unowned` / `missing` with the grants each group role actually holds; extensions, denied parameters, and the users granted on it |
+| Databases | Group roles, and **one row per schema** tagged `managed` / `adopted` / `orphaned` / `unmanaged` / `unowned` / `missing` with the grants each group role actually holds; extensions, denied parameters, objects the group roles cannot use, the observed owner, an `adopted` pill, and the users granted on it |
 | Users | Grants as *database → level → group role*, the credentials Secret **name and keys only**, PushSecret ref, and whether the password is generated or supplied |
 | Replications | Source → target, state, tables ready/subscribed, lag and retained WAL. Each replication shows lag and retained WAL as meters against its own thresholds, with every table and either its sync state or why it is held back. Instance pages add the server's replication readiness; instance and database pages list the replications that use them |
 
@@ -535,11 +597,16 @@ neither it nor the API authenticates. Gate it at the ingress.
 | `schemas[]` | `[public]` | `name`, `comment`. `public` always managed |
 | `extensions[]` | `[]` | `name`, `schema`, `version`, `cascade` |
 | `roles` | derived | Override `owner`/`readWrite`/`readOnly` names |
-| `encoding`, `lcCollate`, `lcCtype`, `template` | `UTF8`, —, —, `template0` | Creation-only |
-| `connectionLimit` | `-1` | Unlimited |
-| `parameters` | `{}` | `ALTER DATABASE ... SET`; removals are `RESET` |
-| `revokePublicConnect` | `true` | Only the group roles may attach |
-| `revokePublicSchemaCreate` | `true` | No-op on PG ≥ 15 for `public` |
+| `encoding`, `lcCollate`, `lcCtype`, `template` | `UTF8`†, —, —, `template0` | Creation-only |
+| `connectionLimit` | `-1`† | Unlimited |
+| `parameters` | `{}` | `ALTER DATABASE ... SET`; removals are `RESET`† |
+| `revokePublicConnect` | `true`† | Only the group roles may attach |
+| `revokePublicSchemaCreate` | `true`† | No-op on PG ≥ 15 for `public` |
+
+† For a database the operator creates. On an [adopted](#adopting-an-existing-database)
+database, leaving these unset means *leave it as it is*. The CRD therefore
+carries no default for them, so the operator can tell an unset field from an
+explicit value.
 | `grantExecuteToReadOnly` | `true` | `PUBLIC` holds `EXECUTE` by default anyway |
 | `setRoleForOwners` | `true` | See [above](#why-owner-group-members-get-set-role) |
 
@@ -753,7 +820,9 @@ is recognisable. `lastTransitionTime` only moves when the status actually flips.
 should: Lagging, Stalled or SlotLost. It outranks `Drifted`.
 
 Every pass that ends `Drifted` or `Degraded` also emits a `Warning` event of
-that reason, carrying the condition's message. A `Degraded` replication whose
+that reason, carrying the condition's message. A `PostgresDB` also emits one
+`Normal` event, reason `Adopted`, on the first successful pass that adopts an
+existing database. A `Degraded` replication whose
 `Drifted` condition is also true emits both. `pg_operator_resource_ready` is 1
 for `Ready` and `Drifted` only, so a `Degraded` replication reads 0.
 
@@ -766,6 +835,8 @@ for `Ready` and `Drifted` only, so a `Degraded` replication reads 0.
 | `ParameterDenied` | *cannot* fix — the managing role may not set the parameter | Yes |
 | `ImmutableFieldDrift` | *cannot* fix — PostgreSQL has no `ALTER` for the field | Yes |
 | `DefaultPrivilegesDenied` | *cannot* fix — `setRoleForOwners` is off and the managing role cannot act as an owner-group member it did not create | Yes |
+| `OwnerNotManageable` | *cannot* fix — on an adopted database, the managing role cannot act as the owner of the database or of a declared schema or table, so a grant is missing | Yes |
+| `ObjectsNotGranted` | *cannot* fix — read back from the server, a table or sequence in a declared schema is still unusable by `<db>_rw` or `<db>_ro` (`status.ungrantedObjects`) | Yes |
 | `MultipleIssues` | more than one of the above; every cause is in the message | Yes |
 
 A cause that the operator cannot fix does not abort the pass. Schemas,
@@ -909,6 +980,13 @@ by a role lacking authority — so an under-privileged operator would produce a
 database with no grants and no visible failure. Every connection installs a
 notice handler that logs server warnings, and `status.schemaGrants` reports
 privileges read back from the server rather than what was requested.
+`status.ungrantedObjects` does the same for tables and sequences: every table
+or sequence in a declared schema that `<db>_rw` or `<db>_ro` still cannot use
+is counted, read back with `has_table_privilege`, and blocks `Synced`.
+A `GRANT … ON ALL TABLES` fails outright, rather than warning, when the
+grantor holds no privilege at all on one table. In that case the operator
+falls back to granting on each table whose owner it can act as, so a single
+foreign table cannot block the rest.
 
 ## RDS specifics
 
@@ -1181,6 +1259,12 @@ Choices worth knowing about, and why:
 - **Managed objects are tracked in status.** Orphan detection compares the spec
   against what the operator created, so nothing it did not create can be
   dropped.
+- **Adoption is automatic, and additive.** Pointing a `PostgresDB` at an
+  existing database is how a legacy application comes under management, so it
+  needs no flag. The safety comes from what adoption is allowed to do: add
+  roles and grants, but never take away an owner, a PUBLIC privilege or a
+  setting, and never drop. The decision is written to status before the first
+  statement runs, and it never changes afterwards.
 - **Generated Secrets carry no owner reference.** Owner references cannot cross
   namespaces, and `RETAIN` must leave a working credential behind for a role
   that still exists — so deletion is driven by policy, explicitly.

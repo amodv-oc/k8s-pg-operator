@@ -216,3 +216,57 @@ async def test_denied_parameter_does_not_stop_the_others() -> None:
     assert "log_min_duration_statement" in outcome.denied[0]
     # Every statement was still attempted; the refusal did not short-circuit.
     assert len(attempted) == 3
+
+
+def test_created_database_reports_not_adopted() -> None:
+    status = _db_status(created=True, database_owner="orders_owner")
+    assert status["adopted"] is False
+    assert status["adoptedAt"] is None
+    assert status["databaseOwner"] == "orders_owner"
+    assert status["adoptedSchemas"] == []
+    assert status["ungrantedObjects"] == {"count": 0, "sample": []}
+
+
+def test_adopted_database_reports_adoption_and_stays_synced() -> None:
+    status = _db_status(
+        adopted=True,
+        adopted_at="2026-12-09T00:00:00Z",
+        database_owner="legacy_app",
+        adopted_schemas=["app", "public"],
+        adopted_extensions=["pgcrypto"],
+        managed_parameters=["work_mem"],
+    )
+    assert status["adopted"] is True
+    assert status["adoptedAt"] == "2026-12-09T00:00:00Z"
+    assert status["databaseOwner"] == "legacy_app"
+    assert status["adoptedSchemas"] == ["app", "public"]
+    assert status["adoptedExtensions"] == ["pgcrypto"]
+    assert status["managedParameters"] == ["work_mem"]
+    conditions = _by_type(status)
+    assert conditions["Synced"]["status"] == "True"
+    assert conditions["Drifted"]["status"] == "False"
+    assert status["phase"] == "Ready"
+
+
+def test_ungranted_objects_block_synced() -> None:
+    from pg_operator.postgres.privileges import UngrantedObjects
+
+    sample = tuple(f"app.t{i} (owner someone)" for i in range(20))
+    status = _db_status(ungranted=UngrantedObjects(count=25, sample=sample))
+    conditions = _by_type(status)
+    assert conditions["Synced"]["status"] == "False"
+    assert conditions["Synced"]["reason"] == "ObjectsNotGranted"
+    assert conditions["Drifted"]["reason"] == "ObjectsNotGranted"
+    assert "25 object(s)" in conditions["Drifted"]["message"]
+    assert conditions["Drifted"]["message"].endswith("and more")
+    assert status["ungrantedObjects"]["count"] == 25
+    assert len(status["ungrantedObjects"]["sample"]) == 20
+
+
+def test_unmanageable_owner_blocks_synced_and_names_the_owner() -> None:
+    status = _db_status(adopted=True, unmanageable_owners=["rdsadmin"])
+    conditions = _by_type(status)
+    assert conditions["Synced"]["status"] == "False"
+    assert conditions["Synced"]["reason"] == "OwnerNotManageable"
+    assert "rdsadmin" in conditions["Synced"]["message"]
+    assert status["unmanageableOwners"] == ["rdsadmin"]

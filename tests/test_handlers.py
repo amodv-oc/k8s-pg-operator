@@ -375,3 +375,41 @@ async def test_degraded_warns_and_drift_still_warns_alongside(cluster, monkeypat
         kind="PostgresReplication", plural=PLURAL_DATABASE, body=body, logger=_log, reconcile=degraded
     )
     assert events == [("Degraded", "lag is over"), ("Drifted", "held back")]
+
+
+@pytest.mark.parametrize(
+    ("previous", "adopted", "expected"),
+    [
+        ({}, True, ["Adopted"]),
+        # The decision was recorded by an earlier, failed pass: still announced.
+        ({"databaseName": "orders", "adoptedAt": "2026-12-09T00:00:00Z"}, True, ["Adopted"]),
+        ({"databaseName": "orders", "adopted": True}, True, []),
+        ({}, False, []),
+    ],
+)
+async def test_adoption_is_announced_once(cluster, monkeypatch, previous, adopted, expected) -> None:
+    from types import SimpleNamespace
+
+    from pg_operator.handlers import database as handler
+    from pg_operator.postgres.privileges import GroupRoles
+    from pg_operator.reconcile.database import DatabaseResult
+
+    events: list[str] = []
+    monkeypatch.setattr(
+        kopf, "event", lambda _body, *, type, reason, message: events.append(reason)
+    )
+    result = DatabaseResult(
+        database="orders",
+        roles=GroupRoles(owner="orders_owner", read_write="orders_rw", read_only="orders_ro"),
+        adopted=adopted,
+    )
+
+    async def fake_reconcile(_ctx: Any, _obj: dict[str, Any]) -> tuple[Any, Any]:
+        instance = SimpleNamespace(name="prod", display="prod:5432", server=SimpleNamespace(version="16"))
+        return result, instance
+
+    monkeypatch.setattr(handler, "reconcile_database", fake_reconcile)
+    body = _db(**previous)
+    cluster.custom.add(body, PLURAL_DATABASE)
+    await handler._reconcile(body, _log)  # type: ignore[arg-type]
+    assert events == expected

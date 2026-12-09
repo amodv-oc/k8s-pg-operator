@@ -12,6 +12,8 @@
  * is the whole point of the view:
  *
  *   managed    declared in the spec; the operator created it and grants on it
+ *   adopted    declared in the spec, but it was already there when the database
+ *              was adopted - granted on, never re-owned, never dropped
  *   orphaned   managed once, no longer declared, kept because retention is RETAIN
  *   unmanaged  present on the server but never created here - never touched,
  *              not even under DROP
@@ -23,12 +25,13 @@
  */
 export function schemaRows(db) {
   const managed = new Set(db.managed_schemas ?? [])
+  const adopted = new Set(db.adopted_schemas ?? [])
   const observed = new Set(db.observed_schemas ?? [])
   const orphaned = new Set(db.orphaned_schemas ?? [])
   const unmanaged = new Set(db.unmanaged_schemas ?? [])
   const unowned = new Set(db.unowned_schemas ?? [])
 
-  const names = [...new Set([...managed, ...observed, ...orphaned, ...unmanaged])]
+  const names = [...new Set([...managed, ...adopted, ...observed, ...orphaned, ...unmanaged])]
   names.sort()
 
   return names.map((name) => ({
@@ -38,6 +41,7 @@ export function schemaRows(db) {
     grants: db.schema_grants?.[name] ?? [],
     state: schemaState({
       managed: managed.has(name),
+      adopted: adopted.has(name),
       present: observed.has(name),
       orphaned: orphaned.has(name),
       unmanaged: unmanaged.has(name),
@@ -46,9 +50,10 @@ export function schemaRows(db) {
   }))
 }
 
-function schemaState({ managed, present, orphaned, unmanaged, unowned }) {
+function schemaState({ managed, adopted, present, orphaned, unmanaged, unowned }) {
   if (orphaned) return 'orphaned'
   if (unmanaged) return 'unmanaged'
+  if (adopted) return 'adopted'
   if (managed && !present) return 'missing'
   if (unowned) return 'unowned'
   return managed ? 'managed' : 'observed'
@@ -63,6 +68,7 @@ function schemaState({ managed, present, orphaned, unmanaged, unowned }) {
  */
 export function extensionRows(db) {
   const managed = new Set(db.managed_extensions ?? [])
+  const adopted = new Set(db.adopted_extensions ?? [])
   const orphaned = new Set(db.orphaned_extensions ?? [])
 
   const versions = new Map()
@@ -81,19 +87,30 @@ export function extensionRows(db) {
       name,
       version: versions.get(name) ?? null,
       present,
-      state: orphaned.has(name)
-        ? 'orphaned'
-        : managed.has(name)
-          ? present
-            ? 'managed'
-            : 'missing'
-          : 'observed',
+      state: extensionState({
+        managed: managed.has(name),
+        adopted: adopted.has(name),
+        orphaned: orphaned.has(name),
+        present,
+      }),
     }
   })
 }
 
+function extensionState({ managed, adopted, orphaned, present }) {
+  if (orphaned) return 'orphaned'
+  if (adopted) return 'adopted'
+  if (managed) return present ? 'managed' : 'missing'
+  return 'observed'
+}
+
 export const STATE_META = {
   managed: { tone: 'Ready', label: 'managed', hint: 'declared and reconciled' },
+  adopted: {
+    tone: 'Ready',
+    label: 'adopted',
+    hint: 'declared, and already there when the database was adopted; granted on, but its owner is kept and it is never dropped',
+  },
   observed: {
     tone: 'Unknown',
     label: 'observed',

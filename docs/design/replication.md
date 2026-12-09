@@ -779,6 +779,14 @@ they are conditions for creating objects, not for removing them.
 - **`PostgresDB` with `RETAIN`.** Deleting it touches nothing. The replication
   then reports `ReferenceNotFound`. The health observation keeps running from
   the names recorded in status, so the slot stays monitored.
+- **An adopted `PostgresDB`** (`status.adopted`) is always deleted as `RETAIN`,
+  so the behaviour above applies whatever its `retentionPolicy` says. Its
+  owner keeps the database. The operator takes membership of each owner of
+  the database, its declared schemas and their tables, so `CREATE PUBLICATION`
+  and `CREATE SUBSCRIPTION` (through `CREATE` on the database), the source
+  gates `SourceTableNotOwned` / `SourceTableNotReadable`, and the target gate
+  `TargetOwnerNotSettable` pass for tables the legacy application owns. A table
+  whose owner it cannot act as is held back on its own.
 - **`PostgresUser`.** No interaction. Users granted on the target read
   replicated tables through the normal `RO`/`RW` groups.
 - **README retention table.** Gains a row: "`PostgresReplication` deleted —

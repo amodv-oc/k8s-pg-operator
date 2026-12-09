@@ -25,6 +25,19 @@ async def _reconcile(body: kopf.Body, logger: Any) -> str:
         generation = int((obj.get("metadata") or {}).get("generation") or 0)
         result, instance = await reconcile_database(ctx, obj)
         status = build_status(result, instance, obj.get("status"), generation)
+        if result.adopted and not (obj.get("status") or {}).get("adopted"):
+            # Once, on the first pass that succeeds: the decision itself may
+            # have been recorded by an earlier pass that failed.
+            kopf.event(
+                body,
+                type="Normal",
+                reason="Adopted",
+                message=(
+                    f"database {result.database} already existed and was adopted: "
+                    "its owner, PUBLIC's privileges and existing settings are left "
+                    "as they are, and it is never dropped"
+                ),
+            )
         return result.message, status
 
     return await run_reconcile(

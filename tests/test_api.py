@@ -692,3 +692,34 @@ def test_an_instance_reports_its_replication_readiness(items) -> None:
     assert instance is not None and instance.logical_replication is not None
     assert instance.logical_replication.wal_level == "replica"
     assert instance.logical_replication.issues
+
+
+async def test_adoption_is_projected(store: StateStore) -> None:
+    obj = database_obj(
+        "legacy",
+        adopted=True,
+        adoptedAt="2026-12-09T00:00:00Z",
+        databaseOwner="legacy_app",
+        adoptedSchemas=["app", "public"],
+        adoptedExtensions=["pgcrypto"],
+        unmanageableOwners=["rdsadmin"],
+        ungrantedObjects={"count": 1, "sample": ["app.audit (owner rdsadmin)"]},
+    )
+    store._k8s.custom.items["postgresdbs"] = [obj]  # type: ignore[attr-defined]
+    database = await store.database("team-a", "legacy")
+    assert database is not None
+    assert database.adopted is True
+    assert database.adopted_at == "2026-12-09T00:00:00Z"
+    assert database.database_owner == "legacy_app"
+    assert database.adopted_schemas == ["app", "public"]
+    assert database.adopted_extensions == ["pgcrypto"]
+    assert database.unmanageable_owners == ["rdsadmin"]
+    assert database.ungranted_objects.count == 1
+    assert database.ungranted_objects.sample == ["app.audit (owner rdsadmin)"]
+
+
+async def test_a_database_without_adoption_status_is_not_adopted(store: StateStore) -> None:
+    orders = await store.database("team-a", "orders")
+    assert orders is not None
+    assert orders.adopted is False
+    assert orders.ungranted_objects.count == 0

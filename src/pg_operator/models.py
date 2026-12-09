@@ -8,6 +8,7 @@ validation cannot express those relationships.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Annotated, Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, model_validator
@@ -244,6 +245,33 @@ class RoleNameOverrides(Spec):
         return self
 
 
+def _or[T](value: T | None, default: T) -> T:
+    return default if value is None else value
+
+
+@dataclass(frozen=True, slots=True)
+class DatabasePolicy:
+    """What a PostgresDB reconcile may change, decided once per pass.
+
+    ``None`` for ``connection_limit`` or ``encoding`` means the operator neither
+    sets nor checks it.
+    """
+
+    adopted: bool
+    revoke_public_connect: bool
+    revoke_public_schema_create: bool
+    connection_limit: int | None
+    encoding: str | None
+    #: ALTER DATABASE/SCHEMA ... OWNER TO the owner group.
+    reassign_ownership: bool
+    #: Correct LOGIN/INHERIT on a group role that already exists.
+    alter_existing_group_roles: bool
+    #: RESET database parameters the spec does not declare. When false only
+    #: parameters the operator itself set (status.managedParameters) are reset.
+    reset_undeclared_parameters: bool
+    retention: RetentionPolicy
+
+
 class DatabaseSpec(Spec):
     """Spec of the namespaced PostgresDB resource."""
 
@@ -257,24 +285,31 @@ class DatabaseSpec(Spec):
     roles: RoleNameOverrides = Field(default_factory=RoleNameOverrides)
 
     # Creation-time only; PostgreSQL cannot change these after CREATE DATABASE.
-    encoding: str = "UTF8"
+    #: Unset means UTF8 for a database the operator creates, and "whatever it
+    #: already is" for an adopted one. See ``policy``.
+    encoding: str | None = None
     lc_collate: str | None = Field(default=None, alias="lcCollate")
     lc_ctype: str | None = Field(default=None, alias="lcCtype")
     template: str = "template0"
 
     # Reconcilable database attributes.
-    connection_limit: Annotated[int, Field(ge=-1)] = Field(
-        default=-1, alias="connectionLimit"
+    #: Unset means -1 (unlimited) for a created database and "leave it alone"
+    #: for an adopted one.
+    connection_limit: Annotated[int, Field(ge=-1)] | None = Field(
+        default=None, alias="connectionLimit"
     )
     #: ALTER DATABASE ... SET <key> = <value>
     parameters: dict[str, str] = Field(default_factory=dict)
     comment: str | None = None
 
     #: Revoke CONNECT/TEMP from PUBLIC so only the three group roles can attach.
-    revoke_public_connect: bool = Field(default=True, alias="revokePublicConnect")
+    #: Unset means true for a created database and false for an adopted one,
+    #: whose existing logins may rely on PUBLIC.
+    revoke_public_connect: bool | None = Field(default=None, alias="revokePublicConnect")
     #: Revoke CREATE (and, on PG < 15, USAGE stays) from PUBLIC on each schema.
-    revoke_public_schema_create: bool = Field(
-        default=True, alias="revokePublicSchemaCreate"
+    #: Unset defaults as ``revoke_public_connect`` does.
+    revoke_public_schema_create: bool | None = Field(
+        default=None, alias="revokePublicSchemaCreate"
     )
     #: Grant EXECUTE on functions to the read-only role.
     grant_execute_to_read_only: bool = Field(
@@ -296,6 +331,39 @@ class DatabaseSpec(Spec):
         if len(ext_names) != len(set(ext_names)):
             raise ValueError("spec.extensions contains duplicate names")
         return self
+
+    def policy(self, *, adopted: bool, instance_retention: RetentionPolicy) -> DatabasePolicy:
+        """How reconcile treats this database, given whether it was adopted.
+
+        A database the operator created is converged in full, as it always was.
+        An adopted one - it already existed when the resource first reconciled -
+        is converged additively: nothing its existing users rely on is taken
+        away, so every default that would revoke, reassign, reset or drop
+        something resolves to "leave it alone" unless the spec says otherwise.
+        """
+        if not adopted:
+            return DatabasePolicy(
+                adopted=False,
+                revoke_public_connect=_or(self.revoke_public_connect, True),
+                revoke_public_schema_create=_or(self.revoke_public_schema_create, True),
+                connection_limit=_or(self.connection_limit, -1),
+                encoding=self.encoding or "UTF8",
+                reassign_ownership=True,
+                alter_existing_group_roles=True,
+                reset_undeclared_parameters=True,
+                retention=effective_retention(self.retention_policy, instance_retention),
+            )
+        return DatabasePolicy(
+            adopted=True,
+            revoke_public_connect=_or(self.revoke_public_connect, False),
+            revoke_public_schema_create=_or(self.revoke_public_schema_create, False),
+            connection_limit=self.connection_limit,
+            encoding=self.encoding,
+            reassign_ownership=False,
+            alter_existing_group_roles=False,
+            reset_undeclared_parameters=False,
+            retention=RETAIN,
+        )
 
     def resolve_database_name(self, resource_name: str) -> str:
         if self.database_name:

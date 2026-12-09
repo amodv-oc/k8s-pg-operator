@@ -31,6 +31,9 @@ spec:
         - name: Retention
           type: string
           jsonPath: .status.retentionPolicy
+        - name: Adopted
+          type: boolean
+          jsonPath: .status.adopted
         - name: Schemas
           type: integer
           jsonPath: .status.schemaCount
@@ -105,6 +108,10 @@ spec:
                     orphans are reported on status.
                     DROP: the database and its group roles are dropped on
                     delete, and a removed schema is dropped with CASCADE.
+
+                    An adopted database (status.adopted: the database already
+                    existed when this resource first reconciled) is always
+                    treated as RETAIN, whatever this field says.
                 schemas:
                   type: array
                   description: >-
@@ -170,9 +177,11 @@ spec:
                       pattern: '^[a-z_][a-z0-9_$]*$'
                 encoding:
                   type: string
-                  default: UTF8
                   maxLength: 32
-                  description: Fixed at creation; PostgreSQL cannot alter it afterwards.
+                  description: >-
+                    Fixed at creation; PostgreSQL cannot alter it afterwards.
+                    Unset means UTF8 when the operator creates the database, and
+                    no check at all on an adopted one.
                 lcCollate:
                   type: string
                   maxLength: 64
@@ -189,30 +198,34 @@ spec:
                 connectionLimit:
                   type: integer
                   minimum: -1
-                  default: -1
-                  description: -1 means unlimited.
+                  description: >-
+                    -1 means unlimited. Unset means -1 when the operator creates
+                    the database, and leave it as it is on an adopted one.
                 parameters:
                   type: object
                   additionalProperties: { type: string }
                   description: >-
                     Applied with ALTER DATABASE ... SET. Settings removed from
-                    this map are RESET on the next reconcile.
+                    this map are RESET on the next reconcile. On an adopted
+                    database only settings the operator itself set are ever
+                    RESET; ones that were already there are left alone.
                 comment:
                   type: string
                   maxLength: 1024
                 revokePublicConnect:
                   type: boolean
-                  default: true
                   description: >-
                     Revoke CONNECT and TEMPORARY from PUBLIC so only the three
-                    group roles can attach.
+                    group roles can attach. Unset means true when the operator
+                    creates the database and false on an adopted one, whose
+                    existing logins may connect through PUBLIC.
                 revokePublicSchemaCreate:
                   type: boolean
-                  default: true
                   description: >-
                     Revoke CREATE from PUBLIC on each managed schema. On
                     PostgreSQL 15 and later the public schema is already
-                    restricted.
+                    restricted. Unset means true when the operator creates the
+                    database and false on an adopted one.
                 grantExecuteToReadOnly:
                   type: boolean
                   default: true
@@ -241,6 +254,18 @@ spec:
                 endpoint: { type: string }
                 databaseName: { type: string }
                 retentionPolicy: { type: string }
+                adopted:
+                  type: boolean
+                  description: >-
+                    The database already existed when this resource first
+                    reconciled. An adopted database is converged additively:
+                    its owner, its existing schemas' owners, PUBLIC's privileges
+                    and its existing settings are left alone, and it is never
+                    dropped.
+                adoptedAt: { type: string }
+                databaseOwner:
+                  type: string
+                  description: The role that owns the database, as observed.
                 lastReconciledAt: { type: string }
                 schemaCount: { type: integer }
                 extensionCount: { type: integer }
@@ -272,6 +297,40 @@ spec:
                 orphanedExtensions:
                   type: array
                   items: { type: string }
+                adoptedSchemas:
+                  type: array
+                  items: { type: string }
+                  description: >-
+                    Declared schemas that already existed. Granted on, but their
+                    owner is never changed and they are never dropped.
+                adoptedExtensions:
+                  type: array
+                  items: { type: string }
+                  description: Declared extensions that were already installed. Never dropped.
+                managedParameters:
+                  type: array
+                  items: { type: string }
+                  description: >-
+                    Database parameters the operator itself set. On an adopted
+                    database only these are ever RESET.
+                unmanageableOwners:
+                  type: array
+                  items: { type: string }
+                  description: >-
+                    Owners of the adopted database or of objects in its declared
+                    schemas that the managing role cannot act as, so grants on
+                    their objects cannot be made.
+                ungrantedObjects:
+                  type: object
+                  properties:
+                    count: { type: integer }
+                    sample:
+                      type: array
+                      items: { type: string }
+                  description: >-
+                    Tables and sequences in declared schemas that the read-write
+                    or read-only group still cannot use, read back from the
+                    server. A sample of at most 20 is listed.
                 unmanagedSchemas:
                   type: array
                   items: { type: string }

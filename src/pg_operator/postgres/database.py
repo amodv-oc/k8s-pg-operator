@@ -197,6 +197,10 @@ class ParameterOutcome:
 
     changes: list[str] = field(default_factory=list)
     denied: list[str] = field(default_factory=list)
+    #: Settings this pass set with ALTER DATABASE ... SET.
+    set_keys: list[str] = field(default_factory=list)
+    #: Settings that were due a RESET that PostgreSQL refused.
+    unreset_keys: list[str] = field(default_factory=list)
 
 
 async def apply_database_parameters(
@@ -204,8 +208,15 @@ async def apply_database_parameters(
     name: str,
     desired: dict[str, str],
     observed: dict[str, str],
+    *,
+    resettable: set[str] | None = None,
 ) -> ParameterOutcome:
-    """Converge ``ALTER DATABASE ... SET``; resets settings no longer declared."""
+    """Converge ``ALTER DATABASE ... SET``; resets settings no longer declared.
+
+    ``resettable`` limits the reset to the named settings. An adopted database
+    passes the ones the operator itself set, so a setting that was there before
+    adoption is never taken away. ``None`` resets every undeclared setting.
+    """
     outcome = ParameterOutcome()
     for key, value in desired.items():
         if observed.get(key) == value:
@@ -226,7 +237,11 @@ async def apply_database_parameters(
             )
             continue
         outcome.changes.append(f"set {key}={value}")
-    for key in observed.keys() - desired.keys():
+        outcome.set_keys.append(key)
+    undeclared = observed.keys() - desired.keys()
+    if resettable is not None:
+        undeclared &= resettable
+    for key in sorted(undeclared):
         try:
             await execute(
                 conn,
@@ -238,6 +253,7 @@ async def apply_database_parameters(
                 f"parameter {key} could not be reset: the managing role may not "
                 "change it"
             )
+            outcome.unreset_keys.append(key)
             continue
         outcome.changes.append(f"reset {key}")
     return outcome
@@ -330,6 +346,18 @@ async def revoke_public_database_privileges(conn: AsyncConnection, name: str) ->
     )
 
 
+async def grant_database_create(conn: AsyncConnection, name: str, role: str) -> None:
+    """``CREATE`` on the database, for an owner group that does not own it.
+
+    On an adopted database the owner group is not the owner, so it would
+    otherwise lack what owning confers: creating schemas, and - through the
+    managing role's membership - creating publications and subscriptions.
+    """
+    await execute(
+        conn, sql.SQL("GRANT CREATE ON DATABASE {} TO {}").format(ident(name), ident(role))
+    )
+
+
 async def grant_database_connect(
     conn: AsyncConnection, name: str, roles: list[str], *, with_temp: bool = False
 ) -> None:
@@ -378,13 +406,16 @@ class SchemaOutcome(StrEnum):
 
 
 async def ensure_schema(
-    conn: AsyncConnection, name: str, owner: str
+    conn: AsyncConnection, name: str, owner: str, *, reassign: bool = True
 ) -> SchemaOutcome:
     """Create the schema if absent and hand ownership to ``owner``.
 
     A refused ownership change is reported rather than raised: it affects one
     schema, and failing the whole database over ``public`` would be
     disproportionate when every other schema is manageable.
+
+    With ``reassign`` false - an adopted database - an existing schema keeps
+    whatever owner it has.
     """
     existing = await fetch_one(
         conn,
@@ -403,7 +434,7 @@ async def ensure_schema(
         return SchemaOutcome.CREATED
 
     current_owner = str(existing[0])
-    if current_owner == owner:
+    if current_owner == owner or not reassign:
         return SchemaOutcome.UNCHANGED
 
     # pg_database_owner (PostgreSQL 15+) resolves to whoever owns the database,
@@ -520,6 +551,54 @@ async def drop_extension(conn: AsyncConnection, name: str, *, cascade: bool) -> 
         statement = sql.SQL("{} CASCADE").format(statement)
     await execute(conn, statement)
     log.info("dropped extension %s", name)
+
+
+async def object_owners(conn: AsyncConnection, schemas: list[str]) -> set[str]:
+    """Roles owning the current database, the named schemas, or objects in them.
+
+    Covers tables of every kind, sequences, routines and types - everything the
+    grant matrix touches. An extension's own objects are left out: they belong
+    to the extension (a trusted one's to the bootstrap superuser), not to the
+    database's users, and the grant matrix is not theirs. Predefined ``pg_*`` roles are left out: none of them
+    can be acted as, and ``pg_database_owner`` simply resolves to the database
+    owner, which is listed in its own right.
+    """
+    rows = await fetch_column(
+        conn,
+        sql.SQL(
+            """
+            SELECT pg_get_userbyid(d.datdba)
+              FROM pg_database d WHERE d.datname = current_database()
+            UNION
+            SELECT pg_get_userbyid(n.nspowner)
+              FROM pg_namespace n WHERE n.nspname = ANY(%(schemas)s)
+            UNION
+            SELECT pg_get_userbyid(c.relowner)
+              FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname = ANY(%(schemas)s) AND c.relkind IN ('r','p','v','m','f','S')
+               AND NOT EXISTS (SELECT 1 FROM pg_depend e
+                                WHERE e.classid = 'pg_class'::regclass
+                                  AND e.objid = c.oid AND e.deptype = 'e')
+            UNION
+            SELECT pg_get_userbyid(p.proowner)
+              FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE n.nspname = ANY(%(schemas)s)
+               AND NOT EXISTS (SELECT 1 FROM pg_depend e
+                                WHERE e.classid = 'pg_proc'::regclass
+                                  AND e.objid = p.oid AND e.deptype = 'e')
+            UNION
+            SELECT pg_get_userbyid(t.typowner)
+              FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace
+             WHERE n.nspname = ANY(%(schemas)s) AND t.typtype IN ('c','d','e','r','m')
+               AND (t.typrelid = 0 OR (SELECT c.relkind FROM pg_class c WHERE c.oid = t.typrelid) = 'c')
+               AND NOT EXISTS (SELECT 1 FROM pg_depend e
+                                WHERE e.classid = 'pg_type'::regclass
+                                  AND e.objid = t.oid AND e.deptype = 'e')
+            """
+        ),
+        {"schemas": schemas},
+    )
+    return {str(r) for r in rows if r and not str(r).startswith("pg_")}
 
 
 async def observe(conn: AsyncConnection, name: str) -> DatabaseObservation:
