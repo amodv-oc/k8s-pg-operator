@@ -32,14 +32,10 @@ async def _provision(conn, name: str, roles: GroupRoles, server) -> None:
     """Do what the database reconciler's phase 1 does."""
     for role in roles.all:
         await pgroles.ensure_group_role(conn, role)
-    await pgroles.ensure_self_membership(
-        conn, roles.owner, per_grant_options=server.supports_per_grant_options
-    )
+    await pgroles.ensure_self_membership(conn, roles.owner, per_grant_options=server.supports_per_grant_options)
     await db.create_database(conn, name, owner=roles.owner)
     await db.revoke_public_database_privileges(conn, name)
-    await db.grant_database_connect(
-        conn, name, [roles.owner, roles.read_write], with_temp=True
-    )
+    await db.grant_database_connect(conn, name, [roles.owner, roles.read_write], with_temp=True)
     await db.grant_database_connect(conn, name, [roles.read_only], with_temp=False)
 
 
@@ -52,16 +48,12 @@ async def _teardown(pools: PoolRegistry, endpoint: Endpoint, name: str, roles: G
 async def provisioned(pools: PoolRegistry, endpoint: Endpoint, unique: str):
     """A database with its three group roles and the `public` schema granted."""
     name = f"pgop_{unique}"
-    roles = GroupRoles(
-        owner=f"{name}_owner", read_write=f"{name}_rw", read_only=f"{name}_ro"
-    )
+    roles = GroupRoles(owner=f"{name}_owner", read_write=f"{name}_rw", read_only=f"{name}_ro")
     async with pools.connection(endpoint) as conn:
         server = await describe_server(conn)
         await _provision(conn, name, roles, server)
 
-    options = GrantOptions(
-        public_schema_locked_by_default=server.public_schema_is_locked_down
-    )
+    options = GrantOptions(public_schema_locked_by_default=server.public_schema_is_locked_down)
     async with pools.connection(endpoint, name) as conn:
         await db.ensure_schema(conn, "public", roles.owner)
         await apply_schema_privileges(conn, "public", roles, options)
@@ -77,8 +69,7 @@ async def test_managing_role_is_not_a_superuser(conn) -> None:
     """The whole suite is only meaningful under RDS-like privileges."""
     server = await describe_server(conn)
     assert not server.is_superuser, (
-        "these tests must run as a non-superuser to reflect RDS; "
-        f"current_user holds [{server.describe_privileges()}]"
+        f"these tests must run as a non-superuser to reflect RDS; current_user holds [{server.describe_privileges()}]"
     )
     assert server.can_create_db and server.can_create_role
 
@@ -108,9 +99,7 @@ async def test_public_cannot_connect_after_revoke(pools, endpoint, provisioned) 
             )
             assert granted is expected, f"{role} CONNECT"
 
-        public_connect = await fetch_scalar(
-            conn, sql.SQL("SELECT has_database_privilege('public', %s, 'CONNECT')"), (name,)
-        )
+        public_connect = await fetch_scalar(conn, sql.SQL("SELECT has_database_privilege('public', %s, 'CONNECT')"), (name,))
     assert public_connect is False
 
 
@@ -142,9 +131,7 @@ async def test_schema_privileges_match_the_model(pools, endpoint, provisioned) -
         await db.ensure_schema(conn, "owned", roles.owner)
         await apply_schema_privileges(conn, "owned", roles, options)
         grants = await observed_schema_grants(conn, roles)
-        public_create = await fetch_scalar(
-            conn, sql.SQL("SELECT has_schema_privilege('public', 'owned', 'CREATE')")
-        )
+        public_create = await fetch_scalar(conn, sql.SQL("SELECT has_schema_privilege('public', 'owned', 'CREATE')"))
 
     entries = set(grants.get("owned", []))
     assert f"{roles.owner}:USAGE+CREATE" in entries
@@ -153,9 +140,7 @@ async def test_schema_privileges_match_the_model(pools, endpoint, provisioned) -
     assert public_create is False, "PUBLIC must not retain CREATE on a managed schema"
 
 
-async def test_public_schema_ownership_depends_on_version(
-    pools, endpoint, provisioned
-) -> None:
+async def test_public_schema_ownership_depends_on_version(pools, endpoint, provisioned) -> None:
     """Before PostgreSQL 15 a non-superuser cannot take over `public`.
 
     From 15 it belongs to pg_database_owner, which the owner group already is.
@@ -198,9 +183,7 @@ async def test_rw_can_write_and_ro_can_only_read(pools, endpoint, provisioned) -
     assert not any(checks[(roles.read_only, p)] for p in ("INSERT", "UPDATE", "DELETE"))
 
 
-async def test_tables_created_after_the_grant_are_still_reachable(
-    pools, endpoint, provisioned
-) -> None:
+async def test_tables_created_after_the_grant_are_still_reachable(pools, endpoint, provisioned) -> None:
     """This is what DEFAULT PRIVILEGES buy: no re-granting for future tables."""
     name, roles, _, _ = provisioned
     async with pools.connection(endpoint, name) as conn:
@@ -236,9 +219,7 @@ async def test_tables_created_after_the_grant_are_still_reachable(
     assert ro_seq_usage is False
 
 
-async def test_adding_a_schema_later_grants_existing_roles(
-    pools, endpoint, provisioned
-) -> None:
+async def test_adding_a_schema_later_grants_existing_roles(pools, endpoint, provisioned) -> None:
     """The scenario from the requirements: a schema added after the fact.
 
     Reconciliation is a full convergence pass, so adding `audit` to the spec
@@ -249,9 +230,7 @@ async def test_adding_a_schema_later_grants_existing_roles(
 
     async with pools.connection(endpoint, name) as conn:
         # has_schema_privilege errors on a missing schema, so check existence.
-        exists = await fetch_scalar(
-            conn, sql.SQL("SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'audit')")
-        )
+        exists = await fetch_scalar(conn, sql.SQL("SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'audit')"))
         assert exists is False, "the schema must not exist before this reconcile"
 
         # --- what a later reconcile does, verbatim ---
@@ -292,10 +271,7 @@ async def test_adding_a_schema_later_grants_existing_roles(
         )
         schema_owner = await fetch_scalar(
             conn,
-            sql.SQL(
-                "SELECT r.rolname FROM pg_namespace n JOIN pg_roles r "
-                "ON r.oid = n.nspowner WHERE n.nspname = 'audit'"
-            ),
+            sql.SQL("SELECT r.rolname FROM pg_namespace n JOIN pg_roles r ON r.oid = n.nspowner WHERE n.nspname = 'audit'"),
         )
 
     assert rw_usage is True

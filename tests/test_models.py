@@ -76,16 +76,12 @@ def test_database_name_defaults_to_a_sanitised_resource_name() -> None:
 
 
 def test_explicit_database_name_is_used_verbatim() -> None:
-    spec = parse_database_spec(
-        {"instanceRef": {"name": "prod"}, "databaseName": "orders_prod"}
-    )
+    spec = parse_database_spec({"instanceRef": {"name": "prod"}, "databaseName": "orders_prod"})
     assert spec.resolve_database_name("ignored") == "orders_prod"
 
 
 def test_public_schema_is_always_managed() -> None:
-    spec = parse_database_spec(
-        {"instanceRef": {"name": "prod"}, "schemas": [{"name": "audit"}]}
-    )
+    spec = parse_database_spec({"instanceRef": {"name": "prod"}, "schemas": [{"name": "audit"}]})
     # public exists in every database from template0/1; not managing it would
     # silently deny the group roles access to it.
     assert [s.name for s in spec.resolve_schemas()] == ["public", "audit"]
@@ -138,9 +134,7 @@ def test_colliding_role_overrides_are_rejected() -> None:
 
 def test_duplicate_schemas_and_extensions_are_rejected() -> None:
     with pytest.raises(ValidationError, match="duplicate"):
-        parse_database_spec(
-            {"instanceRef": {"name": "prod"}, "schemas": [{"name": "a"}, {"name": "a"}]}
-        )
+        parse_database_spec({"instanceRef": {"name": "prod"}, "schemas": [{"name": "a"}, {"name": "a"}]})
     with pytest.raises(ValidationError, match="duplicate"):
         parse_database_spec(
             {
@@ -152,9 +146,7 @@ def test_duplicate_schemas_and_extensions_are_rejected() -> None:
 
 def test_illegal_schema_name_is_rejected() -> None:
     with pytest.raises(ValidationError):
-        parse_database_spec(
-            {"instanceRef": {"name": "prod"}, "schemas": [{"name": "Bad-Name"}]}
-        )
+        parse_database_spec({"instanceRef": {"name": "prod"}, "schemas": [{"name": "Bad-Name"}]})
 
 
 def test_database_flag_defaults_are_the_safe_ones() -> None:
@@ -296,9 +288,7 @@ def test_role_attributes_default_to_least_privilege() -> None:
 
 
 def test_role_attributes_can_be_requested() -> None:
-    spec = parse_user_spec(
-        {"instanceRef": {"name": "prod"}, "attributes": {"createDB": True}}
-    )
+    spec = parse_user_spec({"instanceRef": {"name": "prod"}, "attributes": {"createDB": True}})
     assert spec.attributes.as_mapping()["createDB"] is True
 
 
@@ -319,9 +309,7 @@ def test_password_length_bounds_are_enforced() -> None:
         ("RETAIN", "DROP", "RETAIN"),
     ],
 )
-def test_retention_inherits_from_the_instance_unless_set(
-    child: str | None, instance_default: str, expected: str
-) -> None:
+def test_retention_inherits_from_the_instance_unless_set(child: str | None, instance_default: str, expected: str) -> None:
     assert effective_retention(child, instance_default) == expected  # type: ignore[arg-type]
 
 

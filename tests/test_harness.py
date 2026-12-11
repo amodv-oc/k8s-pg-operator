@@ -30,9 +30,7 @@ def _configmap(name: str) -> dict[str, str]:
 
 
 def _deployments() -> dict[str, dict[str, Any]]:
-    return {
-        doc["metadata"]["name"]: doc for doc in _documents() if doc["kind"] == "Deployment"
-    }
+    return {doc["metadata"]["name"]: doc for doc in _documents() if doc["kind"] == "Deployment"}
 
 
 def test_bootstrap_is_the_integration_suite_bootstrap() -> None:

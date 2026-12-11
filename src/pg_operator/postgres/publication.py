@@ -272,9 +272,7 @@ async def describe_source_tables(
     return {table.qualified: table for table in found}
 
 
-async def _assemble(
-    conn: AsyncConnection, rows: Sequence[tuple[Any, ...]], login: str
-) -> list[SourceTable]:
+async def _assemble(conn: AsyncConnection, rows: Sequence[tuple[Any, ...]], login: str) -> list[SourceTable]:
     """Describe ``rows``, each partitioned table with its leaves.
 
     Runs a fixed number of statements, not some per partitioned table: the
@@ -369,16 +367,12 @@ _TARGET_RELATIONS = sql.SQL(
 )
 
 
-async def describe_target_tables(
-    conn: AsyncConnection, wanted: Iterable[tuple[str, str]]
-) -> dict[str, TargetTable]:
+async def describe_target_tables(conn: AsyncConnection, wanted: Iterable[tuple[str, str]]) -> dict[str, TargetTable]:
     """The named relations that exist in the target database, keyed by ``schema.name``."""
     names = sorted(set(wanted))
     if not names:
         return {}
-    rows = await fetch_all(
-        conn, _TARGET_RELATIONS, ([s for s, _ in names], [n for _, n in names])
-    )
+    rows = await fetch_all(conn, _TARGET_RELATIONS, ([s for s, _ in names], [n for _, n in names]))
     oids = [int(row[0]) for row in rows]
     columns = _columns_by_relation(await fetch_all(conn, _COLUMNS, (oids,)))
     identity = await _target_identity_columns(conn, oids)
@@ -397,17 +391,13 @@ async def describe_target_tables(
             columns={column.name: column.type for column in replicated},
             generated=frozenset(column.name for column in generated),
             identity_columns=_subscriber_identity(str(row[6]), identity.get(oid, {})),
-            required_columns=frozenset(
-                column.name for column in replicated if column.not_null and not column.supplied
-            ),
+            required_columns=frozenset(column.name for column in replicated if column.not_null and not column.supplied),
         )
         found[table.qualified] = table
     return found
 
 
-async def _target_identity_columns(
-    conn: AsyncConnection, oids: Sequence[int]
-) -> dict[int, dict[str, frozenset[str]]]:
+async def _target_identity_columns(conn: AsyncConnection, oids: Sequence[int]) -> dict[int, dict[str, frozenset[str]]]:
     """Per relation, the key columns of its replica-identity index and of its primary key."""
     gathered: dict[int, dict[str, set[str]]] = {}
     rows = await fetch_all(conn, _TARGET_IDENTITY_COLUMNS, (list(oids),))
@@ -418,15 +408,10 @@ async def _target_identity_columns(
         for kind, applies in (("primary", is_primary), ("replident", is_replident)):
             if applies:
                 kinds.setdefault(kind, set()).add(str(name))
-    return {
-        relid: {kind: frozenset(names) for kind, names in kinds.items()}
-        for relid, kinds in gathered.items()
-    }
+    return {relid: {kind: frozenset(names) for kind, names in kinds.items()} for relid, kinds in gathered.items()}
 
 
-def _subscriber_identity(
-    replica_identity: str, indexes: dict[str, frozenset[str]]
-) -> frozenset[str] | None:
+def _subscriber_identity(replica_identity: str, indexes: dict[str, frozenset[str]]) -> frozenset[str] | None:
     """The columns the apply worker matches rows by, from a relation's indexes.
 
     REPLICA IDENTITY USING INDEX names the index; everything else falls back to
@@ -480,9 +465,7 @@ async def get_publication(conn: AsyncConnection, name: str) -> PublicationState 
     if row is None:
         return None
     operations = frozenset(
-        op
-        for op, enabled in zip(("insert", "update", "delete", "truncate"), row[3:7], strict=True)
-        if enabled
+        op for op, enabled in zip(("insert", "update", "delete", "truncate"), row[3:7], strict=True) if enabled
     )
     tables = {
         f"{schema}.{table}": PublishedTable(
@@ -502,9 +485,7 @@ async def get_publication(conn: AsyncConnection, name: str) -> PublicationState 
 
 
 def _options(operations: Sequence[str], via_root: bool) -> sql.Composed:
-    return sql.SQL("publish = {}, publish_via_partition_root = {}").format(
-        literal(", ".join(operations)), literal(via_root)
-    )
+    return sql.SQL("publish = {}, publish_via_partition_root = {}").format(literal(", ".join(operations)), literal(via_root))
 
 
 async def create_publication(
@@ -520,24 +501,18 @@ async def create_publication(
             conn,
             sql.SQL("CREATE PUBLICATION {} WITH ({})").format(ident(name), _options(operations, via_root)),
         )
-        await execute(
-            conn, sql.SQL("COMMENT ON PUBLICATION {} IS {}").format(ident(name), literal(comment))
-        )
+        await execute(conn, sql.SQL("COMMENT ON PUBLICATION {} IS {}").format(ident(name), literal(comment)))
     log.info("created publication %s", name)
 
 
-async def set_publication_options(
-    conn: AsyncConnection, name: str, *, operations: Sequence[str], via_root: bool
-) -> None:
+async def set_publication_options(conn: AsyncConnection, name: str, *, operations: Sequence[str], via_root: bool) -> None:
     await execute(
         conn,
         sql.SQL("ALTER PUBLICATION {} SET ({})").format(ident(name), _options(operations, via_root)),
     )
 
 
-def _table_spec(
-    schema: str, table: str, columns: Sequence[str], row_filter: sql.Composable | None
-) -> sql.Composed:
+def _table_spec(schema: str, table: str, columns: Sequence[str], row_filter: sql.Composable | None) -> sql.Composed:
     parts: list[sql.Composable] = [qualified(schema, table)]
     if columns:
         parts.append(sql.SQL("({})").format(idents(list(columns))))
@@ -557,18 +532,14 @@ async def add_table(
 ) -> None:
     await execute(
         conn,
-        sql.SQL("ALTER PUBLICATION {} ADD TABLE {}").format(
-            ident(publication), _table_spec(schema, table, columns, row_filter)
-        ),
+        sql.SQL("ALTER PUBLICATION {} ADD TABLE {}").format(ident(publication), _table_spec(schema, table, columns, row_filter)),
     )
 
 
 async def drop_table(conn: AsyncConnection, publication: str, schema: str, table: str) -> None:
     await execute(
         conn,
-        sql.SQL("ALTER PUBLICATION {} DROP TABLE {}").format(
-            ident(publication), qualified(schema, table)
-        ),
+        sql.SQL("ALTER PUBLICATION {} DROP TABLE {}").format(ident(publication), qualified(schema, table)),
     )
 
 
@@ -596,9 +567,7 @@ async def drop_publication(conn: AsyncConnection, name: str) -> None:
     log.info("dropped publication %s", name)
 
 
-_PUBLISHED_RELATIONS = sql.SQL(
-    "SELECT schemaname || '.' || tablename FROM pg_publication_tables WHERE pubname = %s"
-)
+_PUBLISHED_RELATIONS = sql.SQL("SELECT schemaname || '.' || tablename FROM pg_publication_tables WHERE pubname = %s")
 
 
 async def published_relations(conn: AsyncConnection, publication: str) -> set[str]:

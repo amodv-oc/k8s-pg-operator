@@ -77,9 +77,7 @@ async def role_exists(conn: AsyncConnection, name: str) -> bool:
     return await get_role(conn, name) is not None
 
 
-async def ensure_group_role(
-    conn: AsyncConnection, name: str, *, alter_existing: bool = True
-) -> bool:
+async def ensure_group_role(conn: AsyncConnection, name: str, *, alter_existing: bool = True) -> bool:
     """Create a NOLOGIN, INHERIT group role if absent. Returns True if created.
 
     INHERIT matters: members must pick up the group's privileges automatically,
@@ -102,21 +100,15 @@ async def ensure_group_role(
         # Only correct what drifted; restating an attribute can be refused
         # outright when the managing role does not hold it (see
         # _attribute_clauses).
-        clauses = _attribute_clauses(
-            {"login": False, "inherit": True}, observed_attributes(existing)
-        )
+        clauses = _attribute_clauses({"login": False, "inherit": True}, observed_attributes(existing))
         if clauses:
             await execute(
                 conn,
-                sql.SQL("ALTER ROLE {} WITH {}").format(
-                    ident(name), sql.SQL(" ").join(clauses)
-                ),
+                sql.SQL("ALTER ROLE {} WITH {}").format(ident(name), sql.SQL(" ").join(clauses)),
             )
             log.info("corrected attributes on group role %s", name)
         return False
-    await execute(
-        conn, sql.SQL("CREATE ROLE {} WITH NOLOGIN INHERIT").format(ident(name))
-    )
+    await execute(conn, sql.SQL("CREATE ROLE {} WITH NOLOGIN INHERIT").format(ident(name)))
     log.info("created group role %s", name)
     return True
 
@@ -154,9 +146,7 @@ def observed_attributes(state: RoleState) -> dict[str, bool]:
     }
 
 
-def _attribute_clauses(
-    desired: dict[str, bool], observed: dict[str, bool]
-) -> list[sql.Composable]:
+def _attribute_clauses(desired: dict[str, bool], observed: dict[str, bool]) -> list[sql.Composable]:
     """Keywords for the attributes that actually differ.
 
     Emitting only differences is not just tidiness. PostgreSQL refuses
@@ -175,9 +165,7 @@ def _attribute_clauses(
     return clauses
 
 
-async def valid_until_matches(
-    conn: AsyncConnection, name: str, value: str | None
-) -> bool:
+async def valid_until_matches(conn: AsyncConnection, name: str, value: str | None) -> bool:
     """Compare a role's expiry to ``value`` in the server's own type system.
 
     Comparing formatted timestamps in Python would be defeated by timezone and
@@ -186,10 +174,7 @@ async def valid_until_matches(
     if value is None:
         unset = await fetch_scalar(
             conn,
-            sql.SQL(
-                "SELECT rolvaliduntil IS NULL OR rolvaliduntil = 'infinity' "
-                "FROM pg_roles WHERE rolname = %s"
-            ),
+            sql.SQL("SELECT rolvaliduntil IS NULL OR rolvaliduntil = 'infinity' FROM pg_roles WHERE rolname = %s"),
             (name,),
         )
         return bool(unset)
@@ -222,38 +207,28 @@ async def ensure_login_role(
     if existing is None:
         clauses = _attribute_clauses(attributes, ROLE_DEFAULTS)
         if connection_limit != -1:
-            clauses.append(
-                sql.SQL("CONNECTION LIMIT {}").format(literal(connection_limit))
-            )
+            clauses.append(sql.SQL("CONNECTION LIMIT {}").format(literal(connection_limit)))
         if valid_until:
             clauses.append(sql.SQL("VALID UNTIL {}").format(literal(valid_until)))
         if password is not None:
             clauses.append(sql.SQL("PASSWORD {}").format(literal(password)))
         statement = sql.SQL("CREATE ROLE {}").format(ident(name))
         if clauses:
-            statement = sql.SQL("{} WITH {}").format(
-                statement, sql.SQL(" ").join(clauses)
-            )
+            statement = sql.SQL("{} WITH {}").format(statement, sql.SQL(" ").join(clauses))
         await execute(conn, statement, describe=f"CREATE ROLE {name} WITH <options>")
         log.info("created login role %s", name)
         return True
 
     clauses = _attribute_clauses(attributes, observed_attributes(existing))
     if existing.connection_limit != connection_limit:
-        clauses.append(
-            sql.SQL("CONNECTION LIMIT {}").format(literal(connection_limit))
-        )
+        clauses.append(sql.SQL("CONNECTION LIMIT {}").format(literal(connection_limit)))
     if not await valid_until_matches(conn, name, valid_until):
-        clauses.append(
-            sql.SQL("VALID UNTIL {}").format(literal(valid_until or "infinity"))
-        )
+        clauses.append(sql.SQL("VALID UNTIL {}").format(literal(valid_until or "infinity")))
 
     if clauses:
         await execute(
             conn,
-            sql.SQL("ALTER ROLE {} WITH {}").format(
-                ident(name), sql.SQL(" ").join(clauses)
-            ),
+            sql.SQL("ALTER ROLE {} WITH {}").format(ident(name), sql.SQL(" ").join(clauses)),
             describe=f"ALTER ROLE {name} WITH <options>",
         )
     return False
@@ -268,9 +243,7 @@ async def set_password(conn: AsyncConnection, name: str, password: str) -> None:
     )
 
 
-async def password_matches(
-    conn: AsyncConnection, name: str, password: str
-) -> bool | None:
+async def password_matches(conn: AsyncConnection, name: str, password: str) -> bool | None:
     """Check a stored password against a candidate without connecting as the role.
 
     Returns ``None`` when the check cannot be performed: the managing role
@@ -290,9 +263,7 @@ async def password_matches(
 
 async def _stored_verifier(conn: AsyncConnection, name: str) -> str | None:
     try:
-        return await fetch_scalar(
-            conn, sql.SQL("SELECT rolpassword FROM pg_authid WHERE rolname = %s"), (name,)
-        )
+        return await fetch_scalar(conn, sql.SQL("SELECT rolpassword FROM pg_authid WHERE rolname = %s"), (name,))
     except Exception:  # noqa: BLE001 - pg_authid is superuser-only on RDS
         return None
 
@@ -312,7 +283,7 @@ async def _scram_matches(conn: AsyncConnection, verifier: str, password: str) ->
         stored_key_b64 = parts[2].split(":", 1)[0]
         salt = base64.b64decode(salt_b64, validate=True)
         iterations = int(iterations_raw)
-    except (ValueError, binascii.Error):
+    except ValueError, binascii.Error:
         return None
 
     salted = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, iterations)
@@ -321,9 +292,7 @@ async def _scram_matches(conn: AsyncConnection, verifier: str, password: str) ->
     return hmac.compare_digest(derived, stored_key_b64)
 
 
-async def _md5_matches(
-    conn: AsyncConnection, name: str, verifier: str, password: str
-) -> bool | None:
+async def _md5_matches(conn: AsyncConnection, name: str, verifier: str, password: str) -> bool | None:
     del conn
     digest = hashlib.md5((password + name).encode(), usedforsecurity=False).hexdigest()
     return hmac.compare_digest(f"md5{digest}", verifier)
@@ -365,9 +334,7 @@ async def members_of(conn: AsyncConnection, group: str) -> set[str]:
     return set(rows)
 
 
-async def grant_membership(
-    conn: AsyncConnection, group: str, member: str, *, with_admin: bool = False
-) -> None:
+async def grant_membership(conn: AsyncConnection, group: str, member: str, *, with_admin: bool = False) -> None:
     statement = sql.SQL("GRANT {} TO {}").format(ident(group), ident(member))
     if with_admin:
         statement = sql.SQL("{} WITH ADMIN OPTION").format(statement)
@@ -375,14 +342,10 @@ async def grant_membership(
 
 
 async def revoke_membership(conn: AsyncConnection, group: str, member: str) -> None:
-    await execute(
-        conn, sql.SQL("REVOKE {} FROM {}").format(ident(group), ident(member))
-    )
+    await execute(conn, sql.SQL("REVOKE {} FROM {}").format(ident(group), ident(member)))
 
 
-async def ensure_self_membership(
-    conn: AsyncConnection, group: str, *, per_grant_options: bool
-) -> None:
+async def ensure_self_membership(conn: AsyncConnection, group: str, *, per_grant_options: bool) -> None:
     """Give the managing role the rights it needs to act as ``group``.
 
     Two distinct rights are needed, and on PostgreSQL 16+ neither is granted by
@@ -407,12 +370,8 @@ async def ensure_self_membership(
         return
 
     if per_grant_options:
-        has_set = await fetch_scalar(
-            conn, sql.SQL("SELECT pg_has_role(current_user, %s, 'SET')"), (group,)
-        )
-        has_inherit = await fetch_scalar(
-            conn, sql.SQL("SELECT pg_has_role(current_user, %s, 'USAGE')"), (group,)
-        )
+        has_set = await fetch_scalar(conn, sql.SQL("SELECT pg_has_role(current_user, %s, 'SET')"), (group,))
+        has_inherit = await fetch_scalar(conn, sql.SQL("SELECT pg_has_role(current_user, %s, 'USAGE')"), (group,))
         if has_set and has_inherit:
             return
         # Re-granting updates the options on an existing membership. ADMIN
@@ -420,23 +379,17 @@ async def ensure_self_membership(
         # back to the grantor, and the automatic grant already carries it.
         await execute(
             conn,
-            sql.SQL("GRANT {} TO {} WITH INHERIT TRUE, SET TRUE").format(
-                ident(group), ident(current)
-            ),
+            sql.SQL("GRANT {} TO {} WITH INHERIT TRUE, SET TRUE").format(ident(group), ident(current)),
         )
         log.info("granted %s to managing role %s with INHERIT and SET", group, current)
         return
 
-    is_member = await fetch_scalar(
-        conn, sql.SQL("SELECT pg_has_role(current_user, %s, 'MEMBER')"), (group,)
-    )
+    is_member = await fetch_scalar(conn, sql.SQL("SELECT pg_has_role(current_user, %s, 'MEMBER')"), (group,))
     if not is_member:
         await grant_membership(conn, group, current, with_admin=True)
         log.info("granted %s to managing role %s", group, current)
 
-    can_use = await fetch_scalar(
-        conn, sql.SQL("SELECT pg_has_role(current_user, %s, 'USAGE')"), (group,)
-    )
+    can_use = await fetch_scalar(conn, sql.SQL("SELECT pg_has_role(current_user, %s, 'USAGE')"), (group,))
     if not can_use:
         # rolinherit is an attribute of the member role before PostgreSQL 16,
         # so no grant can fix this; say so rather than silently under-granting.
@@ -457,22 +410,16 @@ async def set_role_parameters(
         if observed.get(key) != value:
             await execute(
                 conn,
-                sql.SQL("ALTER ROLE {} SET {} TO {}").format(
-                    ident(name), ident(key), literal(value)
-                ),
+                sql.SQL("ALTER ROLE {} SET {} TO {}").format(ident(name), ident(key), literal(value)),
             )
             changes.append(f"set {key}")
     for key in observed.keys() - parameters.keys():
-        await execute(
-            conn, sql.SQL("ALTER ROLE {} RESET {}").format(ident(name), ident(key))
-        )
+        await execute(conn, sql.SQL("ALTER ROLE {} RESET {}").format(ident(name), ident(key)))
         changes.append(f"reset {key}")
     return changes
 
 
-async def get_role_parameters(
-    conn: AsyncConnection, name: str, database: str | None = None
-) -> dict[str, str]:
+async def get_role_parameters(conn: AsyncConnection, name: str, database: str | None = None) -> dict[str, str]:
     """Read ``pg_db_role_setting`` entries for a role, optionally scoped to a database."""
     rows = await fetch_column(
         conn,
@@ -494,9 +441,7 @@ async def get_role_parameters(
     return settings
 
 
-async def set_default_role_in_database(
-    conn: AsyncConnection, login_role: str, database: str, group_role: str
-) -> None:
+async def set_default_role_in_database(conn: AsyncConnection, login_role: str, database: str, group_role: str) -> None:
     """Make ``login_role`` assume ``group_role`` when connected to ``database``.
 
     Without this, a human or migration job in the owner group creates tables
@@ -505,15 +450,11 @@ async def set_default_role_in_database(
     """
     await execute(
         conn,
-        sql.SQL("ALTER ROLE {} IN DATABASE {} SET role TO {}").format(
-            ident(login_role), ident(database), ident(group_role)
-        ),
+        sql.SQL("ALTER ROLE {} IN DATABASE {} SET role TO {}").format(ident(login_role), ident(database), ident(group_role)),
     )
 
 
-async def reset_default_role_in_database(
-    conn: AsyncConnection, login_role: str, database: str
-) -> bool:
+async def reset_default_role_in_database(conn: AsyncConnection, login_role: str, database: str) -> bool:
     """Clear a per-database ``role`` setting. False if the database is gone.
 
     Dropping a database takes its per-role settings with it, so a missing
@@ -524,9 +465,7 @@ async def reset_default_role_in_database(
     try:
         await execute(
             conn,
-            sql.SQL("ALTER ROLE {} IN DATABASE {} RESET role").format(
-                ident(login_role), ident(database)
-            ),
+            sql.SQL("ALTER ROLE {} IN DATABASE {} RESET role").format(ident(login_role), ident(database)),
         )
     except ObjectMissing:
         log.info(
@@ -542,10 +481,7 @@ async def owned_objects_exist(conn: AsyncConnection, role: str) -> bool:
     """Whether the role still owns databases, which would block DROP ROLE."""
     count = await fetch_scalar(
         conn,
-        sql.SQL(
-            "SELECT count(*) FROM pg_database d "
-            "JOIN pg_roles r ON r.oid = d.datdba WHERE r.rolname = %s"
-        ),
+        sql.SQL("SELECT count(*) FROM pg_database d JOIN pg_roles r ON r.oid = d.datdba WHERE r.rolname = %s"),
         (role,),
     )
     return bool(count)
@@ -572,18 +508,13 @@ async def terminate_role_sessions(conn: AsyncConnection, name: str) -> int:
     """
     pids = await fetch_column(
         conn,
-        sql.SQL(
-            "SELECT pid FROM pg_stat_activity "
-            "WHERE usename = %s AND pid <> pg_backend_pid()"
-        ),
+        sql.SQL("SELECT pid FROM pg_stat_activity WHERE usename = %s AND pid <> pg_backend_pid()"),
         (name,),
     )
     terminated = 0
     for pid in pids:
         try:
-            await fetch_scalar(
-                conn, sql.SQL("SELECT pg_terminate_backend(%s)"), (int(pid),)
-            )
+            await fetch_scalar(conn, sql.SQL("SELECT pg_terminate_backend(%s)"), (int(pid),))
             terminated += 1
         except ReconcileFailure:
             log.warning("could not terminate session %s for role %s", pid, name)
@@ -596,8 +527,6 @@ async def revoke_all_memberships(conn: AsyncConnection, member: str) -> list[str
     if held:
         await execute(
             conn,
-            sql.SQL("REVOKE {} FROM {}").format(
-                idents(sorted(held)), ident(member)
-            ),
+            sql.SQL("REVOKE {} FROM {}").format(idents(sorted(held)), ident(member)),
         )
     return sorted(held)

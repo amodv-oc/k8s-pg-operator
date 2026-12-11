@@ -32,9 +32,7 @@ async def get_instance(name: str, store: StoreDep) -> InstanceDetail:
         )
     databases = [db for db in await store.databases() if db.instance == name]
     users = [user for user in await store.users() if user.instance == name]
-    replications = [
-        r for r in await store.replications() if name in (r.source.instance, r.target.instance)
-    ]
+    replications = [r for r in await store.replications() if name in (r.source.instance, r.target.instance)]
     return InstanceDetail(
         **instance.model_dump(),
         database_list=sorted(databases, key=lambda d: (d.namespace, d.name)),

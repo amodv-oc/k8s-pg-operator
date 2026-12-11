@@ -28,20 +28,14 @@ log = logging.getLogger(__name__)
 _settings = get_settings()
 
 _LABELS = ["namespace", "name"]
-REPLICATION_LAG = Gauge(
-    "pg_operator_replication_lag_bytes", "WAL the target has not yet confirmed, in bytes.", _LABELS
-)
+REPLICATION_LAG = Gauge("pg_operator_replication_lag_bytes", "WAL the target has not yet confirmed, in bytes.", _LABELS)
 REPLICATION_RETAINED_WAL = Gauge(
     "pg_operator_replication_retained_wal_bytes",
     "WAL the replication's slot keeps on the source, in bytes.",
     _LABELS,
 )
-REPLICATION_SLOT_ACTIVE = Gauge(
-    "pg_operator_replication_slot_active", "1 while a walsender is consuming the slot.", _LABELS
-)
-REPLICATION_WORKER_RUNNING = Gauge(
-    "pg_operator_replication_worker_running", "1 while the target's apply worker runs.", _LABELS
-)
+REPLICATION_SLOT_ACTIVE = Gauge("pg_operator_replication_slot_active", "1 while a walsender is consuming the slot.", _LABELS)
+REPLICATION_WORKER_RUNNING = Gauge("pg_operator_replication_worker_running", "1 while the target's apply worker runs.", _LABELS)
 REPLICATION_TABLES = Gauge(
     "pg_operator_replication_tables",
     "Tables by standing: published, subscribed, ready, syncing, excluded.",
@@ -66,9 +60,7 @@ _TABLE_STATES = ("published", "subscribed", "ready", "syncing", "excluded")
 _ERROR_KINDS = ("apply", "sync")
 
 
-def publish_metrics(
-    namespace: str, name: str, assessment: Assessment, tables: dict[str, int] | None = None
-) -> None:
+def publish_metrics(namespace: str, name: str, assessment: Assessment, tables: dict[str, int] | None = None) -> None:
     """Every sample from one observation. A value that could not be read is left out."""
     health = assessment.health
     labels = (namespace, name)
@@ -157,9 +149,7 @@ async def _reconcile(body: kopf.Body, logger: Any) -> str:
             await _observe_anyway(ctx, obj)
             raise
         if result.assessment is not None:
-            publish_metrics(
-                str(meta.get("namespace")), str(meta.get("name")), result.assessment, _table_counts(result)
-            )
+            publish_metrics(str(meta.get("namespace")), str(meta.get("name")), result.assessment, _table_counts(result))
         status = build_status(result, obj.get("status"), generation)
         return result.message, status
 
@@ -204,9 +194,7 @@ async def teardown(body: kopf.Body, logger: Any, **_: object) -> str:
 
     # teardown_replication handles each server's instance on its own, and
     # returns only once nothing it recorded can still be on a server.
-    message = await run_teardown(
-        kind=KIND_REPLICATION, body=body, logger=logger, teardown=_do, release_when_unresolvable=False
-    )
+    message = await run_teardown(kind=KIND_REPLICATION, body=body, logger=logger, teardown=_do, release_when_unresolvable=False)
     meta = body.get("metadata") or {}
     forget_metrics(str(meta.get("namespace")), str(meta.get("name")))
     return message

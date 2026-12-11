@@ -63,10 +63,7 @@ class LogicalReplicationInfo:
         """
         found: list[str] = []
         if self.major_version < MIN_REPLICATION_VERSION:
-            found.append(
-                f"PostgreSQL {self.major_version} is below the "
-                f"{MIN_REPLICATION_VERSION} that replication requires"
-            )
+            found.append(f"PostgreSQL {self.major_version} is below the {MIN_REPLICATION_VERSION} that replication requires")
         if not self.wal_is_logical:
             if self.is_rds:
                 found.append(
@@ -74,16 +71,11 @@ class LogicalReplicationInfo:
                     "= 1 in the DB parameter group and reboot (static parameter)"
                 )
             else:
-                found.append(
-                    f"wal_level is {self.wal_level}; set wal_level = logical "
-                    "and restart the server"
-                )
+                found.append(f"wal_level is {self.wal_level}; set wal_level = logical and restart the server")
         if self.max_wal_senders == 0:
             found.append("max_wal_senders is 0, so no subscriber can connect")
         if self.wal_is_logical and self.replication_slots_in_use >= self.max_replication_slots:
-            found.append(
-                f"all {self.max_replication_slots} replication slots are in use"
-            )
+            found.append(f"all {self.max_replication_slots} replication slots are in use")
         if self.create_subscription == "Unavailable":
             found.append(
                 f"{self.current_user} cannot create subscriptions (needs "
@@ -124,9 +116,7 @@ _SETTINGS_QUERY = sql.SQL(
 )
 
 
-async def describe_logical_replication(
-    conn: AsyncConnection, server: ServerInfo
-) -> LogicalReplicationInfo:
+async def describe_logical_replication(conn: AsyncConnection, server: ServerInfo) -> LogicalReplicationInfo:
     """Read the settings and rights a replication on this server would need."""
     row = await fetch_one(conn, _SETTINGS_QUERY)
     if row is None:  # pragma: no cover - a bare SELECT always returns a row
@@ -143,15 +133,11 @@ async def describe_logical_replication(
         is_rds=bool(row[4]),
         replication_slots_in_use=int(row[5]),
         create_subscription=await _subscription_privilege(conn, server),
-        replication_grant=await _replication_grant(
-            conn, server, has_replication_attribute=has_replication_attribute
-        ),
+        replication_grant=await _replication_grant(conn, server, has_replication_attribute=has_replication_attribute),
     )
 
 
-async def _subscription_privilege(
-    conn: AsyncConnection, server: ServerInfo
-) -> SubscriptionPrivilege:
+async def _subscription_privilege(conn: AsyncConnection, server: ServerInfo) -> SubscriptionPrivilege:
     if server.is_superuser:
         return "Granted"
     # pg_create_subscription only exists from 16; naming it earlier is an error.
@@ -165,9 +151,7 @@ async def _subscription_privilege(
     return "Unavailable"
 
 
-async def _replication_grant(
-    conn: AsyncConnection, server: ServerInfo, *, has_replication_attribute: bool
-) -> ReplicationGrant:
+async def _replication_grant(conn: AsyncConnection, server: ServerInfo, *, has_replication_attribute: bool) -> ReplicationGrant:
     # rds_replication exists only on RDS (and in this repository's harness,
     # which emulates it); probing for a missing role raises undefined_object.
     if await fetch_scalar(
@@ -175,10 +159,7 @@ async def _replication_grant(
         sql.SQL("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rds_replication')"),
     ) and await fetch_scalar(
         conn,
-        sql.SQL(
-            "SELECT pg_has_role(current_user, 'rds_replication', "
-            "'MEMBER WITH ADMIN OPTION')"
-        ),
+        sql.SQL("SELECT pg_has_role(current_user, 'rds_replication', 'MEMBER WITH ADMIN OPTION')"),
     ):
         return "rds_replication"
     # Creating a REPLICATION role takes REPLICATION yourself, or superuser.

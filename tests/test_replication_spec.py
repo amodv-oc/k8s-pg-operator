@@ -72,9 +72,7 @@ def test_malformed_selections_are_rejected(overrides: dict[str, Any]) -> None:
 
 
 def test_selected_schemas_cover_whole_and_partial_selections() -> None:
-    parsed = parse_replication_spec(
-        spec(schemas=[{"name": "audit"}], tables=[{"schema": "billing", "name": "invoices"}])
-    )
+    parsed = parse_replication_spec(spec(schemas=[{"name": "audit"}], tables=[{"schema": "billing", "name": "invoices"}]))
     assert parsed.selected_schemas == {"audit", "billing"}
 
 
@@ -101,6 +99,7 @@ def test_a_provided_login_is_read_from_the_replications_own_namespace() -> None:
     With a namespace field, credentialsSecretRef could name the Secret holding
     an instance's superuser credentials.
     """
+
     def with_ref(ref: dict[str, str]) -> dict[str, Any]:
         return spec(source={"dbRef": {"name": "orders"}, "credentialsSecretRef": ref})
 

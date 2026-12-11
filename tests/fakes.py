@@ -95,9 +95,7 @@ class FakeCoreV1:
         )
         return self.secrets[key]
 
-    async def patch_namespaced_secret(
-        self, name: str, namespace: str, body: dict[str, Any], *, _content_type: str
-    ) -> FakeSecret:
+    async def patch_namespaced_secret(self, name: str, namespace: str, body: dict[str, Any], *, _content_type: str) -> FakeSecret:
         _require_merge_patch(_content_type)
         secret = await self.read_namespaced_secret(name, namespace)
         metadata = body.get("metadata") or {}
@@ -148,9 +146,7 @@ class FakeCustomObjects:
         return self.objects.get((plural, namespace, name))
 
     # -- reads -----------------------------------------------------------
-    async def get_cluster_custom_object(
-        self, group: str, version: str, plural: str, name: str
-    ) -> dict[str, Any]:
+    async def get_cluster_custom_object(self, group: str, version: str, plural: str, name: str) -> dict[str, Any]:
         del group, version
         obj = self.objects.get((plural, "", name))
         if obj is None:
@@ -166,9 +162,7 @@ class FakeCustomObjects:
             raise _not_found(f"{plural}/{namespace}/{name}")
         return obj
 
-    async def list_cluster_custom_object(
-        self, group: str, version: str, plural: str, **_: Any
-    ) -> dict[str, Any]:
+    async def list_cluster_custom_object(self, group: str, version: str, plural: str, **_: Any) -> dict[str, Any]:
         del group, version
         return {"items": [obj for (p, _ns, _n), obj in self.objects.items() if p == plural]}
 
@@ -176,11 +170,7 @@ class FakeCustomObjects:
         self, group: str, version: str, namespace: str, plural: str, **_: Any
     ) -> dict[str, Any]:
         del group, version
-        return {
-            "items": [
-                obj for (p, ns, _n), obj in self.objects.items() if p == plural and ns == namespace
-            ]
-        }
+        return {"items": [obj for (p, ns, _n), obj in self.objects.items() if p == plural and ns == namespace]}
 
     # -- writes ----------------------------------------------------------
     async def create_namespaced_custom_object(
@@ -205,9 +195,7 @@ class FakeCustomObjects:
     ) -> dict[str, Any]:
         _require_merge_patch(_content_type)
         del group, version
-        obj = await self.get_namespaced_custom_object(
-            group="", version="", namespace=namespace, plural=plural, name=name
-        )
+        obj = await self.get_namespaced_custom_object(group="", version="", namespace=namespace, plural=plural, name=name)
         for section, value in body.items():
             if isinstance(value, dict) and isinstance(obj.get(section), dict):
                 obj[section].update(value)
@@ -215,9 +203,7 @@ class FakeCustomObjects:
                 obj[section] = value
         return obj
 
-    async def delete_namespaced_custom_object(
-        self, group: str, version: str, namespace: str, plural: str, name: str
-    ) -> None:
+    async def delete_namespaced_custom_object(self, group: str, version: str, namespace: str, plural: str, name: str) -> None:
         del group, version
         key = (plural, namespace, name)
         if key not in self.objects:
@@ -236,9 +222,7 @@ class FakeCustomObjects:
         _content_type: str,
     ) -> dict[str, Any]:
         _require_merge_patch(_content_type)
-        obj = await self.get_namespaced_custom_object(
-            group=group, version=version, namespace=namespace, plural=plural, name=name
-        )
+        obj = await self.get_namespaced_custom_object(group=group, version=version, namespace=namespace, plural=plural, name=name)
         obj["status"] = merge_patch(obj.get("status") or {}, body["status"])
         return obj
 
@@ -252,9 +236,7 @@ class FakeCustomObjects:
         _content_type: str,
     ) -> dict[str, Any]:
         _require_merge_patch(_content_type)
-        obj = await self.get_cluster_custom_object(
-            group=group, version=version, plural=plural, name=name
-        )
+        obj = await self.get_cluster_custom_object(group=group, version=version, plural=plural, name=name)
         obj["status"] = merge_patch(obj.get("status") or {}, body["status"])
         return obj
 

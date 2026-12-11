@@ -168,12 +168,8 @@ async def test_adoption_leaves_existing_users_working(ctx, k8s, legacy: Legacy, 
     # application created afterwards, through default privileges on its role.
     async with pools.connection(endpoint, name) as conn:
         for table in ("app.orders", "app.later"):
-            assert await fetch_scalar(
-                conn, sql.SQL("SELECT has_table_privilege(%s, %s, 'SELECT')"), (f"{name}_ro", table)
-            ), table
-            assert await fetch_scalar(
-                conn, sql.SQL("SELECT has_table_privilege(%s, %s, 'INSERT')"), (f"{name}_rw", table)
-            ), table
+            assert await fetch_scalar(conn, sql.SQL("SELECT has_table_privilege(%s, %s, 'SELECT')"), (f"{name}_ro", table)), table
+            assert await fetch_scalar(conn, sql.SQL("SELECT has_table_privilege(%s, %s, 'INSERT')"), (f"{name}_rw", table)), table
         assert await fetch_scalar(
             conn,
             sql.SQL("SELECT has_database_privilege(%s, current_database(), 'CREATE')"),
@@ -284,9 +280,7 @@ async def test_a_database_the_operator_creates_is_not_adopted(ctx, k8s, cleanup,
     status = await run_db(ctx, obj)
     assert status["adopted"] is False
     # Created databases keep the full defaults: PUBLIC loses CONNECT.
-    assert not await _scalar(
-        pools, endpoint, None, "SELECT has_database_privilege('public', %s, 'CONNECT')", name
-    )
+    assert not await _scalar(pools, endpoint, None, "SELECT has_database_privilege('public', %s, 'CONNECT')", name)
 
 
 async def test_pointing_at_an_existing_database_adopts_it(ctx, k8s, cleanup, legacy: Legacy, unique) -> None:
@@ -406,14 +400,10 @@ async def test_a_database_created_after_leaving_an_adopted_one_is_not_adopted(
     assert status["adopted"] is False
     assert status["createdDatabases"] == [fresh]
     # A created database gets the full defaults: PUBLIC loses CONNECT.
-    assert not await _scalar(
-        pools, endpoint, None, "SELECT has_database_privilege('public', %s, 'CONNECT')", fresh
-    )
+    assert not await _scalar(pools, endpoint, None, "SELECT has_database_privilege('public', %s, 'CONNECT')", fresh)
 
 
-async def test_what_only_an_unusable_owner_may_change_is_reported_not_fatal(
-    ctx, k8s, legacy: Legacy, pools, endpoint
-) -> None:
+async def test_what_only_an_unusable_owner_may_change_is_reported_not_fatal(ctx, k8s, legacy: Legacy, pools, endpoint) -> None:
     # A superuser's database: no non-superuser can act as its owner, on any
     # version. Its public schema is the owner's too - through pg_database_owner
     # from PostgreSQL 15, and as the bootstrap superuser's before that.
@@ -445,18 +435,13 @@ async def test_what_only_an_unusable_owner_may_change_is_reported_not_fatal(
         async with pools.connection(endpoint) as conn:
             state = await pgdb.get_database(conn, name)
             assert state is not None and state.connection_limit == -1
-            assert await fetch_scalar(
-                conn, sql.SQL("SELECT has_database_privilege('public', %s, 'CONNECT')"), (name,)
-            )
+            assert await fetch_scalar(conn, sql.SQL("SELECT has_database_privilege('public', %s, 'CONNECT')"), (name,))
         # The application's own table still got its grants.
         async with pools.connection(endpoint, name) as conn:
-            assert await fetch_scalar(
-                conn, sql.SQL("SELECT has_table_privilege(%s, 'app.orders', 'SELECT')"), (f"{name}_ro",)
-            )
+            assert await fetch_scalar(conn, sql.SQL("SELECT has_table_privilege(%s, 'app.orders', 'SELECT')"), (f"{name}_ro",))
     finally:
         # Back to the application, so the fixtures can drop what they made.
         superuser_execute(f'ALTER DATABASE "{name}" OWNER TO "{legacy.app}"')
-
 
 
 # --- replication between adopted databases ---------------------------------
@@ -486,9 +471,7 @@ async def _legacy_on(
 
 
 @pytest.fixture
-async def adopted_pair(
-    pools, endpoint, target_endpoint, source_from_target, target_from_source, settings, unique
-):
+async def adopted_pair(pools, endpoint, target_endpoint, source_from_target, target_from_source, settings, unique):
     from .conftest import OPERATOR_NS as OP_NS
     from .conftest import World, _force_clean, _instance
 
@@ -541,8 +524,16 @@ async def adopted_pair(
     }
     fake.custom.add(replication, "postgresreplications")
     world = World(
-        rctx, fake, pools, endpoint, target_endpoint, source_db, target_db, replication,
-        unique=unique, target_from_source=target_from_source,
+        rctx,
+        fake,
+        pools,
+        endpoint,
+        target_endpoint,
+        source_db,
+        target_db,
+        replication,
+        unique=unique,
+        target_from_source=target_from_source,
     )
     try:
         yield world, databases, src_ep, (src_app, dst_app)
@@ -595,9 +586,10 @@ async def test_replication_between_adopted_databases(adopted_pair, settings) -> 
 
     # And neither end's ownership moved.
     async with world.pools.connection(world.source, world.source_db) as conn:
-        assert await fetch_scalar(
-            conn, sql.SQL("SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = 'app.orders'::regclass")
-        ) == src_app
-    assert await world.target_value(
-        "SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = 'app.orders'::regclass"
-    ) == dst_app
+        assert (
+            await fetch_scalar(conn, sql.SQL("SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = 'app.orders'::regclass"))
+            == src_app
+        )
+    assert (
+        await world.target_value("SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = 'app.orders'::regclass") == dst_app
+    )

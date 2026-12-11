@@ -35,9 +35,7 @@ async def _reconcile(body: kopf.Body, logger: Any) -> str:
         previous = obj["status"] = stored.get("status") or {}
         result, instance = await reconcile_database(ctx, obj)
         status = build_status(result, instance, previous, generation)
-        if result.adopted and not (
-            previous.get("adopted") and previous.get("databaseName") == result.database
-        ):
+        if result.adopted and not (previous.get("adopted") and previous.get("databaseName") == result.database):
             announce.append(result.database)
         return result.message, status
 

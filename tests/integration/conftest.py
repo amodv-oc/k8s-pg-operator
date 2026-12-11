@@ -187,8 +187,16 @@ class World:
         }
         self.k8s.custom.add(replication, PLURAL_REPLICATION)
         other = World(
-            self.ctx, self.k8s, self.pools, self.target, self.source, source_db, target_db,
-            replication, unique=self.unique, reversed=True,
+            self.ctx,
+            self.k8s,
+            self.pools,
+            self.target,
+            self.source,
+            source_db,
+            target_db,
+            replication,
+            unique=self.unique,
+            reversed=True,
         )
         self.extras.append(other)
         table = "CREATE TABLE audit.events (id int PRIMARY KEY, kind text)"
@@ -262,9 +270,7 @@ async def world(
             pytest.skip(f"replication needs PostgreSQL 16+, {side.instance} is {server.version}")
     k8s = FakeK8sClient()
     for name, side in (("src", endpoint), ("dst", target_endpoint)):
-        k8s.core.seed(
-            OPERATOR_NS, f"{name}-superuser", {"username": side.username, "password": side.password}
-        )
+        k8s.core.seed(OPERATOR_NS, f"{name}-superuser", {"username": side.username, "password": side.password})
         k8s.custom.add(_instance(name, side), PLURAL_INSTANCE)
     source_db, target_db = f"rs_src_{unique}", f"rs_dst_{unique}"
     databases = [
@@ -306,8 +312,16 @@ async def world(
     }
     k8s.custom.add(replication, PLURAL_REPLICATION)
     world = World(
-        ctx, k8s, pools, endpoint, target_endpoint, source_db, target_db, replication,
-        unique=unique, target_from_source=target_from_source,
+        ctx,
+        k8s,
+        pools,
+        endpoint,
+        target_endpoint,
+        source_db,
+        target_db,
+        replication,
+        unique=unique,
+        target_from_source=target_from_source,
     )
     await world.on_source(*SOURCE_TABLES, as_owner=True)
     await world.on_target(*TARGET_TABLES, as_owner=True)
@@ -331,14 +345,10 @@ async def world(
                 superuser_execute(f'DROP ROLE IF EXISTS "{login}"', target=each.reversed)
 
 
-async def _force_clean(
-    pools: PoolRegistry, target: Endpoint, target_db: str, *, source_is_target_server: bool = False
-) -> None:
+async def _force_clean(pools: PoolRegistry, target: Endpoint, target_db: str, *, source_is_target_server: bool = False) -> None:
     """Whatever a failed test left: a subscription blocks DROP DATABASE, a slot pins WAL."""
     async with pools.connection(target) as conn:
-        exists = await fetch_scalar(
-            conn, sql.SQL("SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = %s)"), (target_db,)
-        )
+        exists = await fetch_scalar(conn, sql.SQL("SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = %s)"), (target_db,))
     if exists:
         async with pools.connection(target, target_db) as conn:
             names = await fetch_column(
@@ -373,4 +383,3 @@ async def _force_clean(
         f"SELECT pg_drop_replication_slot(slot_name) FROM pg_replication_slots WHERE {leftover}",  # noqa: S608
         target=on_source,
     )
-

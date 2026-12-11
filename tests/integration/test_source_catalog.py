@@ -29,9 +29,7 @@ pytestmark = [requires_postgres, pytest.mark.asyncio]
 
 
 @pytest.fixture
-async def scratch(
-    pools: PoolRegistry, endpoint: Endpoint, unique: str
-) -> AsyncIterator[tuple[str, list[str]]]:
+async def scratch(pools: PoolRegistry, endpoint: Endpoint, unique: str) -> AsyncIterator[tuple[str, list[str]]]:
     """An empty database owned by the managing role, and a list of roles to drop after."""
     name = f"pgop_{unique}"
     roles: list[str] = []
@@ -59,9 +57,7 @@ def _snapshot(table: pub.SourceTable) -> dict[str, Any]:
         "owner_usable": table.owner_usable,
         "row_security": table.row_security,
         "replica_identity": table.replica_identity,
-        "identity_columns": (
-            sorted(table.identity_columns) if table.identity_columns is not None else None
-        ),
+        "identity_columns": (sorted(table.identity_columns) if table.identity_columns is not None else None),
         "columns": list(table.columns.items()),
         "generated": sorted(table.generated),
         "readable_by_login": table.readable_by_login,
@@ -86,9 +82,7 @@ async def test_the_source_catalog_is_described_exactly(
         await execute(conn, sql.SQL("CREATE ROLE {} NOLOGIN NOINHERIT").format(sql.Identifier(via)))
         roles.append(via)
         await pgroles.grant_membership(conn, stranger, via)
-        await pgroles.ensure_self_membership(
-            conn, via, per_grant_options=server.supports_per_grant_options
-        )
+        await pgroles.ensure_self_membership(conn, via, per_grant_options=server.supports_per_grant_options)
 
     async with pools.connection(endpoint, database) as conn:
         await _run(
@@ -112,20 +106,15 @@ async def test_the_source_catalog_is_described_exactly(
             "CREATE SEQUENCE app.counter",
             # Two levels of partitioning: a leaf in another schema, an
             # intermediate with no partitions, an unlogged leaf, a default one.
-            "CREATE TABLE app.events (id int, at date, kind text, PRIMARY KEY (id, at))"
-            " PARTITION BY RANGE (at)",
-            "CREATE TABLE app.events_2025 PARTITION OF app.events"
-            " FOR VALUES FROM ('2025-01-01') TO ('2026-01-01')",
+            "CREATE TABLE app.events (id int, at date, kind text, PRIMARY KEY (id, at)) PARTITION BY RANGE (at)",
+            "CREATE TABLE app.events_2025 PARTITION OF app.events FOR VALUES FROM ('2025-01-01') TO ('2026-01-01')",
             "CREATE TABLE app.events_2026 PARTITION OF app.events"
             " FOR VALUES FROM ('2026-01-01') TO ('2027-01-01') PARTITION BY HASH (id)",
-            "CREATE TABLE app.events_2026_h0 PARTITION OF app.events_2026"
-            " FOR VALUES WITH (MODULUS 2, REMAINDER 0)",
-            "CREATE TABLE other.events_2026_h1 PARTITION OF app.events_2026"
-            " FOR VALUES WITH (MODULUS 2, REMAINDER 1)",
+            "CREATE TABLE app.events_2026_h0 PARTITION OF app.events_2026 FOR VALUES WITH (MODULUS 2, REMAINDER 0)",
+            "CREATE TABLE other.events_2026_h1 PARTITION OF app.events_2026 FOR VALUES WITH (MODULUS 2, REMAINDER 1)",
             "CREATE TABLE app.events_2027 PARTITION OF app.events"
             " FOR VALUES FROM ('2027-01-01') TO ('2028-01-01') PARTITION BY HASH (id)",
-            "CREATE UNLOGGED TABLE app.events_scratch PARTITION OF app.events"
-            " FOR VALUES FROM ('2000-01-01') TO ('2001-01-01')",
+            "CREATE UNLOGGED TABLE app.events_scratch PARTITION OF app.events FOR VALUES FROM ('2000-01-01') TO ('2001-01-01')",
             "CREATE TABLE other.events_old PARTITION OF app.events DEFAULT",
             "ALTER TABLE app.events_2025 REPLICA IDENTITY FULL",
             "ALTER TABLE app.events_2026_h0 ENABLE ROW LEVEL SECURITY",
@@ -147,8 +136,13 @@ async def test_the_source_catalog_is_described_exactly(
                 sql.SQL(", ").join(
                     sql.Identifier(*name.split("."))
                     for name in (
-                        "app.plain", "app.covered", "app.events", "app.events_2025",
-                        "app.events_2026_h0", "other.events_old", "extra.parted",
+                        "app.plain",
+                        "app.covered",
+                        "app.events",
+                        "app.events_2025",
+                        "app.events_2026_h0",
+                        "other.events_old",
+                        "extra.parted",
                     )
                 ),
                 sql.Identifier(login),
@@ -160,9 +154,7 @@ async def test_the_source_catalog_is_described_exactly(
         )
         await execute(
             conn,
-            sql.SQL("ALTER TABLE other.events_2026_h1 OWNER TO {}").format(
-                sql.Identifier(stranger)
-            ),
+            sql.SQL("ALTER TABLE other.events_2026_h1 OWNER TO {}").format(sql.Identifier(stranger)),
         )
         # DETACH ... CONCURRENTLY marks the partition "detach pending" and
         # commits, then waits out every transaction using its table. Cancelled
@@ -174,9 +166,7 @@ async def test_the_source_catalog_is_described_exactly(
                 autocommit=True,
             ) as detacher:
                 with pytest.raises(psycopg.errors.QueryCanceled):
-                    await detacher.execute(
-                        "ALTER TABLE app.ledger DETACH PARTITION app.ledger_2 CONCURRENTLY"
-                    )
+                    await detacher.execute("ALTER TABLE app.ledger DETACH PARTITION app.ledger_2 CONCURRENTLY")
         assert await fetch_all(
             conn,
             sql.SQL("SELECT inhdetachpending FROM pg_inherits WHERE inhrelid = 'app.ledger_2'::regclass"),
@@ -211,14 +201,11 @@ async def test_the_source_catalog_is_described_exactly(
                 tree = await fetch_all(
                     conn,
                     sql.SQL(
-                        "SELECT relid::oid FROM pg_partition_tree(%s::oid::regclass)"
-                        " WHERE isleaf AND relid <> %s::oid::regclass"
+                        "SELECT relid::oid FROM pg_partition_tree(%s::oid::regclass) WHERE isleaf AND relid <> %s::oid::regclass"
                     ),
                     (table.oid, table.oid),
                 )
-                assert sorted(leaf.oid for leaf in table.leaves) == sorted(
-                    int(row[0]) for row in tree
-                ), table.qualified
+                assert sorted(leaf.oid for leaf in table.leaves) == sorted(int(row[0]) for row in tree), table.qualified
 
     every = [*described.values(), *(leaf for table in described.values() for leaf in table.leaves)]
     assert all(table.oid == oids[table.qualified] for table in every)
@@ -232,10 +219,18 @@ async def test_the_source_catalog_is_described_exactly(
 
     def expected(*layers: dict[str, Any]) -> dict[str, Any]:
         base: dict[str, Any] = {
-            "kind": "r", "persistent": True, "is_partition": False, "owner": admin,
-            "owner_usable": True, "row_security": False, "replica_identity": "d",
-            "identity_columns": None, "columns": [], "generated": [],
-            "readable_by_login": False, "leaves": [],
+            "kind": "r",
+            "persistent": True,
+            "is_partition": False,
+            "owner": admin,
+            "owner_usable": True,
+            "row_security": False,
+            "replica_identity": "d",
+            "identity_columns": None,
+            "columns": [],
+            "generated": [],
+            "readable_by_login": False,
+            "leaves": [],
         }
         for layer in layers:
             base |= layer
@@ -245,12 +240,13 @@ async def test_the_source_catalog_is_described_exactly(
     keyed = {"identity_columns": ["id"], "columns": integer}
     readable = {"readable_by_login": True}
     partitioned = {"kind": "p"}
-    event = {"is_partition": True, "identity_columns": ["at", "id"],
-             "columns": [("id", "integer"), ("at", "date"), ("kind", "text")]}
+    event = {
+        "is_partition": True,
+        "identity_columns": ["at", "id"],
+        "columns": [("id", "integer"), ("at", "date"), ("kind", "text")],
+    }
     leaf = {
-        "app.events_2025": expected(
-            event, readable, {"replica_identity": "f", "identity_columns": ["at", "id", "kind"]}
-        ),
+        "app.events_2025": expected(event, readable, {"replica_identity": "f", "identity_columns": ["at", "id", "kind"]}),
         "app.events_2026_h0": expected(event, readable, {"row_security": True}),
         "app.events_scratch": expected(event, {"persistent": False}),
         "other.events_2026_h1": expected(event, {"owner": stranger, "owner_usable": False}),
@@ -260,12 +256,11 @@ async def test_the_source_catalog_is_described_exactly(
     }
     assert {key: _snapshot(table) for key, table in described.items()} == {
         "app.plain": expected(
-            keyed, readable,
+            keyed,
+            readable,
             {"columns": [("id", "integer"), ("note", "text")], "generated": ["doubled"]},
         ),
-        "app.covered": expected(
-            keyed, readable, {"columns": [("id", "integer"), ("region", "text")]}
-        ),
+        "app.covered": expected(keyed, readable, {"columns": [("id", "integer"), ("region", "text")]}),
         "app.keyless": expected({"columns": [("v", "text")]}),
         "app.full_identity": expected(
             {
@@ -285,20 +280,23 @@ async def test_the_source_catalog_is_described_exactly(
         "app.scratch": expected(keyed, {"persistent": False}),
         "app.recent": expected({"kind": "v", "replica_identity": "n", "columns": integer}),
         "app.events": expected(
-            event, partitioned, readable,
+            event,
+            partitioned,
+            readable,
             {
                 "is_partition": False,
                 # Every leaf at every level, wherever it lives; never the
                 # partitioned tables in between.
                 "leaves": [
-                    "app.events_2025", "app.events_2026_h0", "app.events_scratch",
-                    "other.events_2026_h1", "other.events_old",
+                    "app.events_2025",
+                    "app.events_2026_h0",
+                    "app.events_scratch",
+                    "other.events_2026_h1",
+                    "other.events_old",
                 ],
             },
         ),
-        "app.events_2026": expected(
-            event, partitioned, {"leaves": ["app.events_2026_h0", "other.events_2026_h1"]}
-        ),
+        "app.events_2026": expected(event, partitioned, {"leaves": ["app.events_2026_h0", "other.events_2026_h1"]}),
         "app.events_2027": expected(event, partitioned),
         "app.events_2025": leaf["app.events_2025"],
         "app.events_2026_h0": leaf["app.events_2026_h0"],
@@ -312,9 +310,7 @@ async def test_the_source_catalog_is_described_exactly(
         "extra.parted": expected(keyed, partitioned, readable, {"leaves": ["extra.parted_1"]}),
         "other.events_old": leaf["other.events_old"],
     }
-    assert {
-        each.qualified: _snapshot(each) for table in described.values() for each in table.leaves
-    } == leaf
+    assert {each.qualified: _snapshot(each) for table in described.values() for each in table.leaves} == leaf
 
 
 async def test_the_statement_count_does_not_grow_with_partitioned_tables(
@@ -332,15 +328,12 @@ async def test_the_statement_count_does_not_grow_with_partitioned_tables(
     ddl = ["CREATE SCHEMA narrow", "CREATE SCHEMA wide"]
     for schema, count in (("narrow", 1), ("wide", 12)):
         for i in range(count):
-            ddl.append(
-                f"CREATE TABLE {schema}.p{i} (id int PRIMARY KEY, v text) PARTITION BY RANGE (id)"
-            )
+            ddl.append(f"CREATE TABLE {schema}.p{i} (id int PRIMARY KEY, v text) PARTITION BY RANGE (id)")
             # Created out of name order, so an order that merely follows
             # creation would show.
             for j in (2, 0, 1):
                 ddl.append(
-                    f"CREATE TABLE {schema}.p{i}_{j} PARTITION OF {schema}.p{i}"
-                    f" FOR VALUES FROM ({j * 100}) TO ({(j + 1) * 100})"
+                    f"CREATE TABLE {schema}.p{i}_{j} PARTITION OF {schema}.p{i} FOR VALUES FROM ({j * 100}) TO ({(j + 1) * 100})"
                 )
 
     statements = 0
@@ -359,9 +352,7 @@ async def test_the_statement_count_does_not_grow_with_partitioned_tables(
             statements = 0
             with monkeypatch.context() as patched:
                 patched.setattr(psycopg.AsyncCursor, "execute", counting)
-                described |= await pub.describe_source_tables(
-                    conn, schemas=[schema], tables=[], login=endpoint.username
-                )
+                described |= await pub.describe_source_tables(conn, schemas=[schema], tables=[], login=endpoint.username)
             counted[schema] = statements
 
     assert counted["wide"] == counted["narrow"], counted
@@ -369,6 +360,4 @@ async def test_the_statement_count_does_not_grow_with_partitioned_tables(
     assert len(parents) == 13
     for parent in parents:
         # In name order, so a status message that lists them is stable.
-        assert [leaf.qualified for leaf in parent.leaves] == [
-            f"{parent.qualified}_{j}" for j in range(3)
-        ]
+        assert [leaf.qualified for leaf in parent.leaves] == [f"{parent.qualified}_{j}" for j in range(3)]

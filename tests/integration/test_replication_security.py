@@ -117,7 +117,7 @@ def _password_harvester(captured: dict[str, str]) -> tuple[socket.socket, int]:
                 conn.sendall(b"R" + struct.pack("!II", 8, 3))  # AuthenticationCleartextPassword
                 if conn.recv(1) == b"p":
                     captured["password"] = read_message(conn).rstrip(b"\0").decode()
-            except (OSError, struct.error, ValueError):
+            except OSError, struct.error, ValueError:
                 pass  # the client hung up, which is the point
 
     threading.Thread(target=serve, daemon=True).start()
@@ -139,7 +139,9 @@ async def test_the_password_is_not_given_to_a_host_that_asks_for_it(world: World
         world.k8s.core.seed(NS, "byo-login", {"username": login, "password": password})
         world.replication["spec"]["source"]["credentialsSecretRef"] = {"name": "byo-login"}
         world.replication["spec"]["source"]["connection"] = {
-            "host": HOST_FROM_TARGET, "port": port, "sslMode": "disable",
+            "host": HOST_FROM_TARGET,
+            "port": port,
+            "sslMode": "disable",
         }
         with pytest.raises(SourceUnreachableFromTarget) as refused:
             await world.run()
@@ -160,9 +162,7 @@ async def test_the_password_is_not_given_to_a_host_that_asks_for_it(world: World
 
 async def test_the_managing_role_is_refused_as_the_replication_login(world: World) -> None:
     """Its password would be stored in the target's catalog and sent to source.connection.host."""
-    world.k8s.core.seed(
-        NS, "borrowed", {"username": world.source.username, "password": world.source.password}
-    )
+    world.k8s.core.seed(NS, "borrowed", {"username": world.source.username, "password": world.source.password})
     world.replication["spec"]["source"]["credentialsSecretRef"] = {"name": "borrowed"}
     with pytest.raises(ConfigurationError, match="managing role"):
         await world.run()
@@ -171,7 +171,8 @@ async def test_the_managing_role_is_refused_as_the_replication_login(world: Worl
 async def test_a_secret_in_another_namespace_cannot_be_named(world: World) -> None:
     """The operator reads Secrets cluster-wide; a tenant's reference must not borrow that reach."""
     world.replication["spec"]["source"]["credentialsSecretRef"] = {
-        "name": "src-superuser", "namespace": OPERATOR_NS,
+        "name": "src-superuser",
+        "namespace": OPERATOR_NS,
     }
     with pytest.raises(ConfigurationError, match="invalid spec"):
         await world.run()

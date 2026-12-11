@@ -23,6 +23,7 @@ from .sql import (
 
 log = logging.getLogger(__name__)
 
+
 @dataclass(frozen=True, slots=True)
 class DatabaseState:
     """Observed attributes of an existing database."""
@@ -130,36 +131,26 @@ async def create_database(
 
     await execute(
         conn,
-        sql.SQL("CREATE DATABASE {} WITH {}").format(
-            ident(name), sql.SQL(" ").join(options)
-        ),
+        sql.SQL("CREATE DATABASE {} WITH {}").format(ident(name), sql.SQL(" ").join(options)),
     )
     log.info("created database %s owned by %s", name, owner)
 
 
 async def set_database_owner(conn: AsyncConnection, name: str, owner: str) -> None:
-    await execute(
-        conn, sql.SQL("ALTER DATABASE {} OWNER TO {}").format(ident(name), ident(owner))
-    )
+    await execute(conn, sql.SQL("ALTER DATABASE {} OWNER TO {}").format(ident(name), ident(owner)))
 
 
-async def set_database_connection_limit(
-    conn: AsyncConnection, name: str, limit: int
-) -> None:
+async def set_database_connection_limit(conn: AsyncConnection, name: str, limit: int) -> None:
     await execute(
         conn,
-        sql.SQL("ALTER DATABASE {} WITH CONNECTION LIMIT {}").format(
-            ident(name), literal(limit)
-        ),
+        sql.SQL("ALTER DATABASE {} WITH CONNECTION LIMIT {}").format(ident(name), literal(limit)),
     )
 
 
 async def comment_on_database(conn: AsyncConnection, name: str, comment: str | None) -> None:
     await execute(
         conn,
-        sql.SQL("COMMENT ON DATABASE {} IS {}").format(
-            ident(name), literal(comment) if comment else sql.SQL("NULL")
-        ),
+        sql.SQL("COMMENT ON DATABASE {} IS {}").format(ident(name), literal(comment) if comment else sql.SQL("NULL")),
     )
 
 
@@ -224,9 +215,7 @@ async def apply_database_parameters(
         try:
             await execute(
                 conn,
-                sql.SQL("ALTER DATABASE {} SET {} TO {}").format(
-                    ident(name), ident(key), literal(value)
-                ),
+                sql.SQL("ALTER DATABASE {} SET {} TO {}").format(ident(name), ident(key), literal(value)),
             )
         except InsufficientPrivilege as exc:
             log.warning("cannot set %s on database %s: %s", key, name, exc)
@@ -249,10 +238,7 @@ async def apply_database_parameters(
             )
         except InsufficientPrivilege as exc:
             log.warning("cannot reset %s on database %s: %s", key, name, exc)
-            outcome.denied.append(
-                f"parameter {key} could not be reset: the managing role may not "
-                "change it"
-            )
+            outcome.denied.append(f"parameter {key} could not be reset: the managing role may not change it")
             outcome.unreset_keys.append(key)
             continue
         outcome.changes.append(f"reset {key}")
@@ -264,17 +250,14 @@ async def connection_roles(conn: AsyncConnection, name: str) -> list[str]:
     rows = await fetch_column(
         conn,
         sql.SQL(
-            "SELECT DISTINCT usename FROM pg_stat_activity "
-            "WHERE datname = %s AND pid <> pg_backend_pid() AND usename IS NOT NULL"
+            "SELECT DISTINCT usename FROM pg_stat_activity WHERE datname = %s AND pid <> pg_backend_pid() AND usename IS NOT NULL"
         ),
         (name,),
     )
     return sorted(str(row) for row in rows)
 
 
-async def terminate_connections(
-    conn: AsyncConnection, name: str
-) -> tuple[int, list[str]]:
+async def terminate_connections(conn: AsyncConnection, name: str) -> tuple[int, list[str]]:
     """Terminate sessions on ``name``. Returns ``(terminated, unsignalled roles)``.
 
     ``pg_terminate_backend`` is only permitted for a backend whose role the
@@ -285,19 +268,14 @@ async def terminate_connections(
     """
     backends = await fetch_all(
         conn,
-        sql.SQL(
-            "SELECT pid, coalesce(usename, '?') FROM pg_stat_activity "
-            "WHERE datname = %s AND pid <> pg_backend_pid()"
-        ),
+        sql.SQL("SELECT pid, coalesce(usename, '?') FROM pg_stat_activity WHERE datname = %s AND pid <> pg_backend_pid()"),
         (name,),
     )
     terminated = 0
     unsignalled: set[str] = set()
     for pid, usename in backends:
         try:
-            await fetch_scalar(
-                conn, sql.SQL("SELECT pg_terminate_backend(%s)"), (int(pid),)
-            )
+            await fetch_scalar(conn, sql.SQL("SELECT pg_terminate_backend(%s)"), (int(pid),))
             terminated += 1
         except ReconcileFailure as exc:
             # The backend may also have exited on its own between the two
@@ -319,9 +297,7 @@ async def set_allow_connections(conn: AsyncConnection, name: str, allow: bool) -
     """Flip ``datallowconn`` so new sessions cannot race a pending DROP."""
     await execute(
         conn,
-        sql.SQL("ALTER DATABASE {} WITH ALLOW_CONNECTIONS {}").format(
-            ident(name), sql.SQL("true" if allow else "false")
-        ),
+        sql.SQL("ALTER DATABASE {} WITH ALLOW_CONNECTIONS {}").format(ident(name), sql.SQL("true" if allow else "false")),
     )
 
 
@@ -341,9 +317,7 @@ async def drop_database(conn: AsyncConnection, name: str, *, force: bool) -> Non
 
 async def revoke_public_database_privileges(conn: AsyncConnection, name: str) -> None:
     """Take CONNECT/TEMP away from PUBLIC so only the group roles can attach."""
-    await execute(
-        conn, sql.SQL("REVOKE ALL ON DATABASE {} FROM PUBLIC").format(ident(name))
-    )
+    await execute(conn, sql.SQL("REVOKE ALL ON DATABASE {} FROM PUBLIC").format(ident(name)))
 
 
 async def grant_database_create(conn: AsyncConnection, name: str, role: str) -> None:
@@ -353,20 +327,14 @@ async def grant_database_create(conn: AsyncConnection, name: str, role: str) -> 
     otherwise lack what owning confers: creating schemas, and - through the
     managing role's membership - creating publications and subscriptions.
     """
-    await execute(
-        conn, sql.SQL("GRANT CREATE ON DATABASE {} TO {}").format(ident(name), ident(role))
-    )
+    await execute(conn, sql.SQL("GRANT CREATE ON DATABASE {} TO {}").format(ident(name), ident(role)))
 
 
-async def grant_database_connect(
-    conn: AsyncConnection, name: str, roles: list[str], *, with_temp: bool = False
-) -> None:
+async def grant_database_connect(conn: AsyncConnection, name: str, roles: list[str], *, with_temp: bool = False) -> None:
     privileges = sql.SQL("CONNECT, TEMPORARY") if with_temp else sql.SQL("CONNECT")
     await execute(
         conn,
-        sql.SQL("GRANT {} ON DATABASE {} TO {}").format(
-            privileges, ident(name), idents(roles)
-        ),
+        sql.SQL("GRANT {} ON DATABASE {} TO {}").format(privileges, ident(name), idents(roles)),
     )
 
 
@@ -405,9 +373,7 @@ class SchemaOutcome(StrEnum):
     OWNER_DENIED = "owner-denied"
 
 
-async def ensure_schema(
-    conn: AsyncConnection, name: str, owner: str, *, reassign: bool = True
-) -> SchemaOutcome:
+async def ensure_schema(conn: AsyncConnection, name: str, owner: str, *, reassign: bool = True) -> SchemaOutcome:
     """Create the schema if absent and hand ownership to ``owner``.
 
     A refused ownership change is reported rather than raised: it affects one
@@ -419,10 +385,7 @@ async def ensure_schema(
     """
     existing = await fetch_one(
         conn,
-        sql.SQL(
-            "SELECT r.rolname FROM pg_namespace n JOIN pg_roles r ON r.oid = n.nspowner "
-            "WHERE n.nspname = %s"
-        ),
+        sql.SQL("SELECT r.rolname FROM pg_namespace n JOIN pg_roles r ON r.oid = n.nspowner WHERE n.nspname = %s"),
         (name,),
     )
     if existing is None:
@@ -449,8 +412,7 @@ async def ensure_schema(
         )
     except InsufficientPrivilege:
         log.warning(
-            "cannot change owner of schema %s from %s to %s; the managing role "
-            "is neither a superuser nor the schema's owner",
+            "cannot change owner of schema %s from %s to %s; the managing role is neither a superuser nor the schema's owner",
             name,
             current_owner,
             owner,
@@ -463,17 +425,13 @@ async def ensure_schema(
 async def comment_on_schema(conn: AsyncConnection, name: str, comment: str | None) -> None:
     await execute(
         conn,
-        sql.SQL("COMMENT ON SCHEMA {} IS {}").format(
-            ident(name), literal(comment) if comment else sql.SQL("NULL")
-        ),
+        sql.SQL("COMMENT ON SCHEMA {} IS {}").format(ident(name), literal(comment) if comment else sql.SQL("NULL")),
     )
 
 
 async def drop_schema(conn: AsyncConnection, name: str, *, cascade: bool) -> None:
     statement = sql.SQL("DROP SCHEMA IF EXISTS {}").format(ident(name))
-    statement = sql.SQL("{} {}").format(
-        statement, sql.SQL("CASCADE" if cascade else "RESTRICT")
-    )
+    statement = sql.SQL("{} {}").format(statement, sql.SQL("CASCADE" if cascade else "RESTRICT"))
     await execute(conn, statement)
     log.info("dropped schema %s (cascade=%s)", name, cascade)
 
@@ -481,8 +439,9 @@ async def drop_schema(conn: AsyncConnection, name: str, *, cascade: bool) -> Non
 async def schema_is_empty(conn: AsyncConnection, name: str) -> bool:
     """Whether a schema holds no relations, to keep RESTRICT drops safe."""
     count = await fetch_scalar(
-        conn, sql.SQL("SELECT count(*) FROM pg_class c JOIN pg_namespace n "
-                      "ON n.oid = c.relnamespace WHERE n.nspname = %s"), (name,)
+        conn,
+        sql.SQL("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = %s"),
+        (name,),
     )
     return not int(count or 0)
 
@@ -504,16 +463,11 @@ async def list_extensions(conn: AsyncConnection) -> list[ExtensionState]:
             """
         ),
     )
-    return [
-        ExtensionState(name=str(row[0]), version=str(row[1]), schema=str(row[2]))
-        for row in rows
-    ]
+    return [ExtensionState(name=str(row[0]), version=str(row[1]), schema=str(row[2])) for row in rows]
 
 
 async def available_extensions(conn: AsyncConnection) -> set[str]:
-    return set(
-        await fetch_column(conn, sql.SQL("SELECT name FROM pg_available_extensions"))
-    )
+    return set(await fetch_column(conn, sql.SQL("SELECT name FROM pg_available_extensions")))
 
 
 async def create_extension(

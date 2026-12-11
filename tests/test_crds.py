@@ -34,9 +34,7 @@ def load(filename: str) -> dict[str, Any]:
 
 def model_field_names(model: type) -> set[str]:
     """The names the model accepts on the wire (alias where one is set)."""
-    return {
-        field.alias or name for name, field in model.model_fields.items()
-    }
+    return {field.alias or name for name, field in model.model_fields.items()}
 
 
 def crd_spec_properties(crd: dict[str, Any]) -> dict[str, Any]:
@@ -56,9 +54,7 @@ def test_crd_metadata(filename: str, kind: str, model: type, scope: str) -> None
 
 
 @pytest.mark.parametrize(("filename", "kind", "model", "scope"), CASES)
-def test_version_is_served_and_stored_with_a_status_subresource(
-    filename: str, kind: str, model: type, scope: str
-) -> None:
+def test_version_is_served_and_stored_with_a_status_subresource(filename: str, kind: str, model: type, scope: str) -> None:
     del kind, model, scope
     versions = load(filename)["spec"]["versions"]
     assert len(versions) == 1
@@ -71,9 +67,7 @@ def test_version_is_served_and_stored_with_a_status_subresource(
 
 
 @pytest.mark.parametrize(("filename", "kind", "model", "scope"), CASES)
-def test_every_model_field_exists_in_the_crd(
-    filename: str, kind: str, model: type, scope: str
-) -> None:
+def test_every_model_field_exists_in_the_crd(filename: str, kind: str, model: type, scope: str) -> None:
     del kind, scope
     properties = crd_spec_properties(load(filename))
     missing = model_field_names(model) - set(properties)
@@ -81,9 +75,7 @@ def test_every_model_field_exists_in_the_crd(
 
 
 @pytest.mark.parametrize(("filename", "kind", "model", "scope"), CASES)
-def test_every_crd_field_exists_in_the_model(
-    filename: str, kind: str, model: type, scope: str
-) -> None:
+def test_every_crd_field_exists_in_the_model(filename: str, kind: str, model: type, scope: str) -> None:
     """The models forbid extra fields, so a CRD-only field would be rejected."""
     del kind, scope
     properties = crd_spec_properties(load(filename))
@@ -96,21 +88,12 @@ def test_required_fields_agree(filename: str, kind: str, model: type, scope: str
     del kind, scope
     version = load(filename)["spec"]["versions"][0]
     declared = set(version["schema"]["openAPIV3Schema"]["properties"]["spec"].get("required", []))
-    model_required = {
-        field.alias or name
-        for name, field in model.model_fields.items()
-        if field.is_required()
-    }
-    assert declared == model_required, (
-        f"{filename}: CRD requires {sorted(declared)}, model requires "
-        f"{sorted(model_required)}"
-    )
+    model_required = {field.alias or name for name, field in model.model_fields.items() if field.is_required()}
+    assert declared == model_required, f"{filename}: CRD requires {sorted(declared)}, model requires {sorted(model_required)}"
 
 
 @pytest.mark.parametrize(("filename", "kind", "model", "scope"), CASES)
-def test_printer_columns_use_scalar_json_paths(
-    filename: str, kind: str, model: type, scope: str
-) -> None:
+def test_printer_columns_use_scalar_json_paths(filename: str, kind: str, model: type, scope: str) -> None:
     """An array jsonPath renders as <none> in kubectl, so counts are used."""
     del kind, model, scope
     columns = load(filename)["spec"]["versions"][0]["additionalPrinterColumns"]
@@ -149,9 +132,9 @@ def test_logical_replication_status_matches_the_probe() -> None:
         SubscriptionPrivilege,
     )
 
-    block = load("postgresinstances.yaml")["spec"]["versions"][0]["schema"][
-        "openAPIV3Schema"
-    ]["properties"]["status"]["properties"]["logicalReplication"]["properties"]
+    block = load("postgresinstances.yaml")["spec"]["versions"][0]["schema"]["openAPIV3Schema"]["properties"]["status"][
+        "properties"
+    ]["logicalReplication"]["properties"]
     written = LogicalReplicationInfo(
         major_version=16,
         current_user="pgadmin",
@@ -172,24 +155,15 @@ def test_logical_replication_status_matches_the_probe() -> None:
 def test_immutable_fields_carry_a_cel_rule() -> None:
     """Renaming a database or role would orphan the object it points at."""
     database_name = crd_spec_properties(load("postgresdbs.yaml"))["databaseName"]
-    assert any(
-        rule["rule"] == "self == oldSelf"
-        for rule in database_name["x-kubernetes-validations"]
-    )
+    assert any(rule["rule"] == "self == oldSelf" for rule in database_name["x-kubernetes-validations"])
     username = crd_spec_properties(load("postgresusers.yaml"))["username"]
-    assert any(
-        rule["rule"] == "self == oldSelf"
-        for rule in username["x-kubernetes-validations"]
-    )
+    assert any(rule["rule"] == "self == oldSelf" for rule in username["x-kubernetes-validations"])
 
 
 def test_database_instance_is_immutable() -> None:
     """Moving a PostgresDB would orphan its database - and re-point every replication of it."""
     instance_ref = crd_spec_properties(load("postgresdbs.yaml"))["instanceRef"]
-    assert any(
-        rule["rule"] == "self == oldSelf"
-        for rule in instance_ref["x-kubernetes-validations"]
-    )
+    assert any(rule["rule"] == "self == oldSelf" for rule in instance_ref["x-kubernetes-validations"])
 
 
 def test_identifier_fields_are_pattern_constrained() -> None:
@@ -208,22 +182,16 @@ def test_schema_and_extension_lists_are_keyed_maps() -> None:
 
 
 def test_ssl_verification_rule_is_enforced_by_the_api_server() -> None:
-    spec = load("postgresinstances.yaml")["spec"]["versions"][0]["schema"][
-        "openAPIV3Schema"
-    ]["properties"]["spec"]
+    spec = load("postgresinstances.yaml")["spec"]["versions"][0]["schema"]["openAPIV3Schema"]["properties"]["spec"]
     rules = [rule["rule"] for rule in spec["x-kubernetes-validations"]]
     assert any("sslRootCertSecretRef" in rule for rule in rules)
 
 
 @pytest.mark.parametrize(("filename", "kind", "model", "scope"), CASES)
-def test_status_conditions_follow_the_kubernetes_shape(
-    filename: str, kind: str, model: type, scope: str
-) -> None:
+def test_status_conditions_follow_the_kubernetes_shape(filename: str, kind: str, model: type, scope: str) -> None:
     del kind, model, scope
     version = load(filename)["spec"]["versions"][0]
-    conditions = version["schema"]["openAPIV3Schema"]["properties"]["status"][
-        "properties"
-    ]["conditions"]
+    conditions = version["schema"]["openAPIV3Schema"]["properties"]["status"]["properties"]["conditions"]
     properties = conditions["items"]["properties"]
     assert set(conditions["items"]["required"]) == {"type", "status"}
     for field in ("type", "status", "reason", "message", "lastTransitionTime"):
@@ -304,9 +272,7 @@ def test_replication_defaults_match_the_model() -> None:
     assert alerting["maxLag"]["default"] == model.alerting.max_lag
     assert alerting["maxRetainedWal"]["default"] == model.alerting.max_retained_wal
     assert alerting["maxSlotInactive"]["default"] == model.alerting.max_slot_inactive
-    assert spec["source"]["properties"]["connection"]["properties"]["sslMode"]["default"] == (
-        model.source.connection.ssl_mode
-    )
+    assert spec["source"]["properties"]["connection"]["properties"]["sslMode"]["default"] == (model.source.connection.ssl_mode)
 
 
 def test_replication_quantity_and_duration_patterns_match_the_parsers() -> None:
@@ -378,9 +344,7 @@ def _schemas_with_any_of(node: Any, path: str = "") -> list[tuple[str, dict[str,
 
 
 @pytest.mark.parametrize(("filename", "kind", "model", "scope"), CASES)
-def test_any_of_is_only_the_structural_int_or_string_form(
-    filename: str, kind: str, model: type, scope: str
-) -> None:
+def test_any_of_is_only_the_structural_int_or_string_form(filename: str, kind: str, model: type, scope: str) -> None:
     """The API server refuses a CRD whose anyOf branches carry anything but a type.
 
     `minimum: 1` inside the integer branch made the whole CRD non-structural -
@@ -399,10 +363,16 @@ def test_adoption_dependent_database_fields_have_no_crd_default() -> None:
     spec = crd_spec_properties(load("postgresdbs.yaml"))
     for field in ("encoding", "connectionLimit", "revokePublicConnect", "revokePublicSchemaCreate"):
         assert "default" not in spec[field], field
-        assert DatabaseSpec.model_fields[
-            {"connectionLimit": "connection_limit", "revokePublicConnect": "revoke_public_connect",
-             "revokePublicSchemaCreate": "revoke_public_schema_create"}.get(field, field)
-        ].default is None
+        assert (
+            DatabaseSpec.model_fields[
+                {
+                    "connectionLimit": "connection_limit",
+                    "revokePublicConnect": "revoke_public_connect",
+                    "revokePublicSchemaCreate": "revoke_public_schema_create",
+                }.get(field, field)
+            ].default
+            is None
+        )
 
 
 def test_database_reports_adoption_in_status_and_printer_columns() -> None:

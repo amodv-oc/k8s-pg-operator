@@ -136,15 +136,10 @@ def build_push_secret(
         "spec": {
             "updatePolicy": spec.update_policy,
             "deletionPolicy": spec.deletion_policy,
-            "secretStoreRefs": [
-                {"name": ref.name, "kind": ref.kind} for ref in spec.secret_store_refs
-            ],
+            "secretStoreRefs": [{"name": ref.name, "kind": ref.kind} for ref in spec.secret_store_refs],
             "selector": {"secret": {"name": source_secret}},
             "dataTo": [
-                _data_to_entry(
-                    ref, remote_key=remote_key, keys=keys, metadata=metadata
-                )
-                for ref in spec.secret_store_refs
+                _data_to_entry(ref, remote_key=remote_key, keys=keys, metadata=metadata) for ref in spec.secret_store_refs
             ],
         },
     }
@@ -153,9 +148,7 @@ def build_push_secret(
     return body
 
 
-async def apply_push_secret(
-    k8s: K8sClient, settings: Settings, body: dict[str, Any]
-) -> tuple[bool, bool]:
+async def apply_push_secret(k8s: K8sClient, settings: Settings, body: dict[str, Any]) -> tuple[bool, bool]:
     """Create or update a PushSecret. Returns ``(created, changed)``."""
     group, version = split_api_version(str(body["apiVersion"]))
     namespace = body["metadata"]["namespace"]
@@ -207,9 +200,7 @@ async def apply_push_secret(
     return False, True
 
 
-async def delete_push_secret(
-    k8s: K8sClient, api_version: str, namespace: str, name: str
-) -> bool:
+async def delete_push_secret(k8s: K8sClient, api_version: str, namespace: str, name: str) -> bool:
     """Delete a PushSecret. Whether the remote value survives is decided by its
     own ``deletionPolicy``, which defaults to ``None`` (leave it in place)."""
     group, version = split_api_version(api_version)
@@ -229,9 +220,7 @@ async def delete_push_secret(
     return True
 
 
-async def push_secret_status(
-    k8s: K8sClient, api_version: str, namespace: str, name: str
-) -> dict[str, Any] | None:
+async def push_secret_status(k8s: K8sClient, api_version: str, namespace: str, name: str) -> dict[str, Any] | None:
     """Read a PushSecret's status so the operator can surface sync failures."""
     group, version = split_api_version(api_version)
     try:
@@ -264,9 +253,7 @@ async def crd_available(k8s: K8sClient, api_version: str) -> bool:
         if is_not_found(exc):
             return False
         raise
-    return any(
-        entry.name == version and entry.served for entry in (crd.spec.versions or [])
-    )
+    return any(entry.name == version and entry.served for entry in (crd.spec.versions or []))
 
 
 def _metadata_matches(existing: dict[str, Any], desired: dict[str, Any]) -> bool:

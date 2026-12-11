@@ -194,9 +194,7 @@ async def create_subscription(
             ),
             describe=f"CREATE SUBSCRIPTION {name} CONNECTION <redacted> PUBLICATION {publication}",
         )
-        await execute(
-            conn, sql.SQL("COMMENT ON SUBSCRIPTION {} IS {}").format(ident(name), literal(comment))
-        )
+        await execute(conn, sql.SQL("COMMENT ON SUBSCRIPTION {} IS {}").format(ident(name), literal(comment)))
     log.info("created subscription %s", name)
 
 
@@ -213,9 +211,7 @@ async def set_enabled(conn: AsyncConnection, name: str, enabled: bool) -> None:
     await execute(conn, sql.SQL("ALTER SUBSCRIPTION {} {}").format(ident(name), verb))
 
 
-async def set_options(
-    conn: AsyncConnection, name: str, *, binary: bool | None, streaming: str | None
-) -> None:
+async def set_options(conn: AsyncConnection, name: str, *, binary: bool | None, streaming: str | None) -> None:
     options: list[sql.Composable] = []
     if binary is not None:
         options.append(sql.SQL("binary = {}").format(literal(binary)))
@@ -232,9 +228,7 @@ async def refresh(conn: AsyncConnection, name: str, *, copy_data: bool) -> None:
     """Pick up the publication's table changes. Cannot run in a transaction block."""
     await execute(
         conn,
-        sql.SQL("ALTER SUBSCRIPTION {} REFRESH PUBLICATION WITH (copy_data = {})").format(
-            ident(name), literal(copy_data)
-        ),
+        sql.SQL("ALTER SUBSCRIPTION {} REFRESH PUBLICATION WITH (copy_data = {})").format(ident(name), literal(copy_data)),
     )
 
 
@@ -262,9 +256,7 @@ async def drop_subscription(conn: AsyncConnection, name: str) -> bool:
 # slots, on the source
 # ---------------------------------------------------------------------------
 
-_SLOT = sql.SQL(
-    "SELECT slot_name, database, active, active_pid FROM pg_replication_slots WHERE slot_name = %s"
-)
+_SLOT = sql.SQL("SELECT slot_name, database, active, active_pid FROM pg_replication_slots WHERE slot_name = %s")
 #: A plain DROP SUBSCRIPTION removes the table-sync slots; a detached one
 #: leaves them behind. See sync_slot_pattern for their names.
 _SLOT_AND_SYNC_SLOTS = sql.SQL(
@@ -324,10 +316,7 @@ async def slots(
     else:
         pattern = sync_slot_pattern(subscription_oid, system_identifier)
         rows = await fetch_all(conn, _SLOT_AND_SYNC_SLOTS, (name, pattern))
-    return [
-        SlotState(name=str(row[0]), database=row[1], active=bool(row[2]), active_pid=row[3])
-        for row in rows
-    ]
+    return [SlotState(name=str(row[0]), database=row[1], active=bool(row[2]), active_pid=row[3]) for row in rows]
 
 
 async def create_slot(conn: AsyncConnection, name: str) -> None:
@@ -434,9 +423,5 @@ async def subscription_health(conn: AsyncConnection, oid: int) -> SubscriptionHe
         last_message_at=worker[1] if worker else None,
         apply_error_count=int(stats.get("apply_error_count") or 0),
         sync_error_count=int(stats.get("sync_error_count") or 0),
-        conflicts={
-            key.removeprefix("confl_"): int(value or 0)
-            for key, value in stats.items()
-            if key.startswith("confl_")
-        },
+        conflicts={key.removeprefix("confl_"): int(value or 0) for key, value in stats.items() if key.startswith("confl_")},
     )

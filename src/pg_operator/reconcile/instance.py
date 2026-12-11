@@ -33,9 +33,7 @@ class InstanceResult:
     message: str = ""
 
 
-async def reconcile_instance(
-    ctx: ReconcileContext, obj: dict[str, Any]
-) -> InstanceResult:
+async def reconcile_instance(ctx: ReconcileContext, obj: dict[str, Any]) -> InstanceResult:
     """Validate connectivity and publish server capabilities on status."""
     meta = obj.get("metadata") or {}
     name = str(meta.get("name"))
@@ -47,9 +45,7 @@ async def reconcile_instance(
         raise ConfigurationError(f"invalid spec: {exc}") from exc
 
     ref = spec.credentials_secret_ref
-    credentials = (
-        f"{ref.resolve_namespace(ctx.settings.operator_namespace)}/{ref.name}"
-    )
+    credentials = f"{ref.resolve_namespace(ctx.settings.operator_namespace)}/{ref.name}"
 
     try:
         instance = await ctx.resolve_instance(name)
@@ -107,9 +103,7 @@ async def reconcile_instance(
             )
 
     if warnings:
-        conditions.append(
-            st.not_synced("PrivilegeWarning", "; ".join(warnings), generation)
-        )
+        conditions.append(st.not_synced("PrivilegeWarning", "; ".join(warnings), generation))
     else:
         conditions.append(st.synced("credentials and privileges verified", generation))
 
@@ -163,20 +157,13 @@ async def teardown_instance(ctx: ReconcileContext, obj: dict[str, Any]) -> str:
             databases,
             users,
         )
-        return (
-            f"closed connections; {databases} database(s) and {users} user(s) "
-            "still reference this instance"
-        )
+        return f"closed connections; {databases} database(s) and {users} user(s) still reference this instance"
     return "closed connections"
 
 
 async def _count_dependents(ctx: ReconcileContext, instance: str, lister: Any) -> int:
     items = await lister(ctx.k8s)
-    return sum(
-        1
-        for item in items
-        if ((item.get("spec") or {}).get("instanceRef") or {}).get("name") == instance
-    )
+    return sum(1 for item in items if ((item.get("spec") or {}).get("instanceRef") or {}).get("name") == instance)
 
 
 async def _probe_push_secret_crd(ctx: ReconcileContext) -> bool:
@@ -189,9 +176,7 @@ async def _probe_push_secret_crd(ctx: ReconcileContext) -> bool:
         return False
 
 
-async def _probe_logical_replication(
-    ctx: ReconcileContext, instance: ResolvedInstance
-) -> dict[str, Any] | None:
+async def _probe_logical_replication(ctx: ReconcileContext, instance: ResolvedInstance) -> dict[str, Any] | None:
     """Report what a replication on this server would need, or None if unreadable.
 
     Informational only - an instance no replication uses has nothing to fix -
@@ -207,13 +192,9 @@ async def _probe_logical_replication(
     return info.as_status()
 
 
-def build_status(
-    result: InstanceResult, existing: dict[str, Any] | None
-) -> dict[str, Any]:
+def build_status(result: InstanceResult, existing: dict[str, Any] | None) -> dict[str, Any]:
     """Merge a reconcile result into the resource's existing status."""
-    conditions = st.merge_conditions(
-        (existing or {}).get("conditions"), result.conditions
-    )
+    conditions = st.merge_conditions((existing or {}).get("conditions"), result.conditions)
     payload = dict(result.status)
     payload["conditions"] = conditions
     payload["phase"] = st.phase_from_conditions(conditions)

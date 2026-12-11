@@ -107,19 +107,13 @@ class PushSecretSpec(Spec):
     """Opt-in configuration for mirroring credentials to an external store."""
 
     enabled: bool = True
-    secret_store_refs: list[SecretStoreRef] = Field(
-        default_factory=list, alias="secretStoreRefs"
-    )
+    secret_store_refs: list[SecretStoreRef] = Field(default_factory=list, alias="secretStoreRefs")
     remote_ref_key: str | None = Field(default=None, alias="remoteRefKey")
     #: Written to PushSecret.spec.updatePolicy.
-    update_policy: Literal["Replace", "IfNotExists"] = Field(
-        default="Replace", alias="updatePolicy"
-    )
+    update_policy: Literal["Replace", "IfNotExists"] = Field(default="Replace", alias="updatePolicy")
     #: Written to PushSecret.spec.deletionPolicy. ``None`` leaves the remote
     #: value in place when the PushSecret is removed.
-    deletion_policy: Literal["Delete", "None"] = Field(
-        default="None", alias="deletionPolicy"
-    )
+    deletion_policy: Literal["Delete", "None"] = Field(default="None", alias="deletionPolicy")
     refresh_interval: str | None = Field(default=None, alias="refreshInterval")
     #: Extra metadata merged onto the generated PushSecret.
     labels: dict[str, str] = Field(default_factory=dict)
@@ -135,9 +129,7 @@ class PushSecretSpec(Spec):
     @model_validator(mode="after")
     def _require_store_when_enabled(self) -> Self:
         if self.enabled and not self.secret_store_refs:
-            raise ValueError(
-                "pushSecret.secretStoreRefs must be set when pushSecret is enabled"
-            )
+            raise ValueError("pushSecret.secretStoreRefs must be set when pushSecret is enabled")
         return self
 
 
@@ -154,12 +146,8 @@ class InstanceSpec(Spec):
     credentials_secret_ref: CredentialsSecretRef = Field(alias="credentialsSecretRef")
     maintenance_database: Identifier = Field(default="postgres", alias="maintenanceDatabase")
     ssl_mode: SslMode = Field(default="require", alias="sslMode")
-    ssl_root_cert_secret_ref: SecretKeyRef | None = Field(
-        default=None, alias="sslRootCertSecretRef"
-    )
-    connect_timeout_seconds: Annotated[int, Field(ge=1, le=300)] = Field(
-        default=10, alias="connectTimeoutSeconds"
-    )
+    ssl_root_cert_secret_ref: SecretKeyRef | None = Field(default=None, alias="sslRootCertSecretRef")
+    connect_timeout_seconds: Annotated[int, Field(ge=1, le=300)] = Field(default=10, alias="connectTimeoutSeconds")
     #: Default retention policy inherited by PostgresDB/PostgresUser that omit it.
     retention_policy: RetentionPolicy = Field(default=RETAIN, alias="retentionPolicy")
     #: Prefix applied to every generated group role name on this instance.
@@ -175,9 +163,7 @@ class InstanceSpec(Spec):
     @model_validator(mode="after")
     def _validate(self) -> Self:
         if self.ssl_mode in {"verify-ca", "verify-full"} and not self.ssl_root_cert_secret_ref:
-            raise ValueError(
-                f"sslMode {self.ssl_mode!r} requires sslRootCertSecretRef"
-            )
+            raise ValueError(f"sslMode {self.ssl_mode!r} requires sslRootCertSecretRef")
         if self.role_prefix:
             # The prefix is concatenated into role names, so it must be safe on
             # its own before it is ever interpolated.
@@ -295,9 +281,7 @@ class DatabaseSpec(Spec):
     # Reconcilable database attributes.
     #: Unset means -1 (unlimited) for a created database and "leave it alone"
     #: for an adopted one.
-    connection_limit: Annotated[int, Field(ge=-1)] | None = Field(
-        default=None, alias="connectionLimit"
-    )
+    connection_limit: Annotated[int, Field(ge=-1)] | None = Field(default=None, alias="connectionLimit")
     #: ALTER DATABASE ... SET <key> = <value>
     parameters: dict[str, str] = Field(default_factory=dict)
     comment: str | None = None
@@ -308,13 +292,9 @@ class DatabaseSpec(Spec):
     revoke_public_connect: bool | None = Field(default=None, alias="revokePublicConnect")
     #: Revoke CREATE (and, on PG < 15, USAGE stays) from PUBLIC on each schema.
     #: Unset defaults as ``revoke_public_connect`` does.
-    revoke_public_schema_create: bool | None = Field(
-        default=None, alias="revokePublicSchemaCreate"
-    )
+    revoke_public_schema_create: bool | None = Field(default=None, alias="revokePublicSchemaCreate")
     #: Grant EXECUTE on functions to the read-only role.
-    grant_execute_to_read_only: bool = Field(
-        default=True, alias="grantExecuteToReadOnly"
-    )
+    grant_execute_to_read_only: bool = Field(default=True, alias="grantExecuteToReadOnly")
     #: Make members of the owner group create objects as the group itself, by
     #: setting `role` per-database on each OWNER login role.
     set_role_for_owners: bool = Field(default=True, alias="setRoleForOwners")
@@ -406,9 +386,7 @@ class AccessSpec(Spec):
 
     @property
     def role_key(self) -> str:
-        return {ACCESS_OWNER: "owner", ACCESS_RW: "readWrite", ACCESS_RO: "readOnly"}[
-            self.role
-        ]
+        return {ACCESS_OWNER: "owner", ACCESS_RW: "readWrite", ACCESS_RO: "readOnly"}[self.role]
 
 
 class RoleAttributes(Spec):
@@ -456,23 +434,15 @@ class UserSpec(Spec):
 
     access: list[AccessSpec] = Field(default_factory=list)
     attributes: RoleAttributes = Field(default_factory=RoleAttributes)
-    connection_limit: Annotated[int, Field(ge=-1)] = Field(
-        default=-1, alias="connectionLimit"
-    )
+    connection_limit: Annotated[int, Field(ge=-1)] = Field(default=-1, alias="connectionLimit")
     valid_until: str | None = Field(default=None, alias="validUntil")
     #: Per-role settings applied with ALTER ROLE ... SET.
     parameters: dict[str, str] = Field(default_factory=dict)
 
     #: Bring your own password instead of having one generated.
-    password_secret_ref: SecretKeyRef | None = Field(
-        default=None, alias="passwordSecretRef"
-    )
-    password_length: Annotated[int, Field(ge=16, le=128)] = Field(
-        default=32, alias="passwordLength"
-    )
-    generated_secret: GeneratedSecretSpec = Field(
-        default_factory=GeneratedSecretSpec, alias="generatedSecret"
-    )
+    password_secret_ref: SecretKeyRef | None = Field(default=None, alias="passwordSecretRef")
+    password_length: Annotated[int, Field(ge=16, le=128)] = Field(default=32, alias="passwordLength")
+    generated_secret: GeneratedSecretSpec = Field(default_factory=GeneratedSecretSpec, alias="generatedSecret")
     push_secret: PushSecretSpec | None = Field(default=None, alias="pushSecret")
     #: Allow LOGIN. A false value creates a NOLOGIN role (useful for group-only roles).
     login: bool = True
@@ -487,8 +457,7 @@ class UserSpec(Spec):
             key = (entry.db_ref.namespace or "", entry.db_ref.name)
             if key in seen:
                 raise ValueError(
-                    f"spec.access lists {entry.db_ref.name!r} more than once; "
-                    "a user holds exactly one access level per database"
+                    f"spec.access lists {entry.db_ref.name!r} more than once; a user holds exactly one access level per database"
                 )
             seen.add(key)
         return self
@@ -496,9 +465,7 @@ class UserSpec(Spec):
     def resolve_username(self, resource_name: str) -> str:
         if self.username:
             return self.username
-        return reject_reserved_role_prefix(
-            sanitize_identifier(resource_name, kind="username"), kind="username"
-        )
+        return reject_reserved_role_prefix(sanitize_identifier(resource_name, kind="username"), kind="username")
 
     def resolve_secret_name(self, resource_name: str) -> str:
         return self.generated_secret.name or secret_name(resource_name)
@@ -630,17 +597,12 @@ class ReplicationConnection(Spec):
     port: Annotated[int, Field(ge=1, le=65535)] | None = None
     ssl_mode: SslMode = Field(default="require", alias="sslMode")
     #: A CA bundle path on the *target server's* filesystem, for verify-*.
-    ssl_root_cert_path: Annotated[str, Field(min_length=1)] | None = Field(
-        default=None, alias="sslRootCertPath"
-    )
+    ssl_root_cert_path: Annotated[str, Field(min_length=1)] | None = Field(default=None, alias="sslRootCertPath")
 
     @model_validator(mode="after")
     def _validate(self) -> Self:
         if self.ssl_mode in {"verify-ca", "verify-full"} and not self.ssl_root_cert_path:
-            raise ValueError(
-                f"sslMode {self.ssl_mode!r} requires sslRootCertPath, a CA bundle "
-                "path on the target server"
-            )
+            raise ValueError(f"sslMode {self.ssl_mode!r} requires sslRootCertPath, a CA bundle path on the target server")
         return self
 
 
@@ -650,9 +612,7 @@ class ReplicationSource(Spec):
     #: A pre-provisioned replication login, read and never written. Without it
     #: the operator generates one on the source. Always a Secret in the
     #: replication's own namespace.
-    credentials_secret_ref: LocalCredentialsSecretRef | None = Field(
-        default=None, alias="credentialsSecretRef"
-    )
+    credentials_secret_ref: LocalCredentialsSecretRef | None = Field(default=None, alias="credentialsSecretRef")
 
 
 class ReplicationTarget(Spec):
@@ -704,9 +664,7 @@ class ReplicationSpec(Spec):
     target: ReplicationTarget
     schemas: list[SchemaSelection] = Field(default_factory=list)
     tables: list[TableSelection] = Field(default_factory=list)
-    publish: list[PublishOperation] = Field(
-        default_factory=lambda: list(ALL_PUBLISH_OPERATIONS), min_length=1
-    )
+    publish: list[PublishOperation] = Field(default_factory=lambda: list(ALL_PUBLISH_OPERATIONS), min_length=1)
     publish_via_partition_root: bool = Field(default=False, alias="publishViaPartitionRoot")
     #: Copy existing rows on create, and for every table added later.
     copy_data: bool = Field(default=True, alias="copyData")
@@ -729,23 +687,16 @@ class ReplicationSpec(Spec):
         if len(self.publish) != len(set(self.publish)):
             raise ValueError("spec.publish lists an operation more than once")
 
-        excluded = {
-            f"{entry.name}.{table}" for entry in self.schemas for table in entry.exclude_tables
-        }
+        excluded = {f"{entry.name}.{table}" for entry in self.schemas for table in entry.exclude_tables}
         contradictions = sorted(excluded.intersection(tables))
         if contradictions:
-            raise ValueError(
-                f"{', '.join(contradictions)} is both excluded in spec.schemas and "
-                "listed in spec.tables"
-            )
+            raise ValueError(f"{', '.join(contradictions)} is both excluded in spec.schemas and listed in spec.tables")
         return self
 
     @property
     def selected_schemas(self) -> frozenset[str]:
         """Every schema the replication reads from, whole or in part."""
-        return frozenset(
-            [entry.name for entry in self.schemas] + [entry.schema_ for entry in self.tables]
-        )
+        return frozenset([entry.name for entry in self.schemas] + [entry.schema_ for entry in self.tables])
 
     @property
     def publishes_keyed_changes(self) -> bool:
@@ -774,9 +725,7 @@ def parse_replication_spec(spec: dict[str, Any]) -> ReplicationSpec:
     return ReplicationSpec.model_validate(spec)
 
 
-def effective_retention(
-    child: RetentionPolicy | None, instance_default: RetentionPolicy
-) -> RetentionPolicy:
+def effective_retention(child: RetentionPolicy | None, instance_default: RetentionPolicy) -> RetentionPolicy:
     """Resolve a child resource's retention policy, defaulting to RETAIN."""
     if child in (RETAIN, DROP):
         return child

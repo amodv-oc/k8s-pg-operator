@@ -15,23 +15,16 @@ async def list_replications(
     store: StoreDep,
     namespace: str | None = Query(default=None),
     instance: str | None = Query(default=None, description="Either end's PostgresInstance"),
-    database: str | None = Query(
-        default=None, description="Either end's PostgresDB, as namespace/name, or its database name"
-    ),
+    database: str | None = Query(default=None, description="Either end's PostgresDB, as namespace/name, or its database name"),
     phase: str | None = Query(default=None),
-    state: str | None = Query(
-        default=None, description="Initializing, Streaming, Lagging, Stalled, SlotLost or Disabled"
-    ),
+    state: str | None = Query(default=None, description="Initializing, Streaming, Lagging, Stalled, SlotLost or Disabled"),
 ) -> list[ReplicationDetail]:
     items = await store.replications(namespace)
     if instance:
         items = [i for i in items if instance in (i.source.instance, i.target.instance)]
     if database:
         items = [
-            i
-            for i in items
-            if database
-            in (i.source.postgres_db, i.target.postgres_db, i.source.database, i.target.database)
+            i for i in items if database in (i.source.postgres_db, i.target.postgres_db, i.source.database, i.target.database)
         ]
     if phase:
         items = [i for i in items if i.phase.lower() == phase.lower()]
@@ -40,9 +33,7 @@ async def list_replications(
     return sorted(items, key=lambda item: (item.namespace, item.name))
 
 
-@router.get(
-    "/{namespace}/{name}", summary="Get one replication", response_model=ReplicationDetail
-)
+@router.get("/{namespace}/{name}", summary="Get one replication", response_model=ReplicationDetail)
 async def get_replication(namespace: str, name: str, store: StoreDep) -> ReplicationDetail:
     """A replication with every table: subscribed and its sync state, or held back and why."""
     replication = await store.replication(namespace, name)

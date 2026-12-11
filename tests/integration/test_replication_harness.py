@@ -91,23 +91,17 @@ async def pair(
         await execute(conn, sql.SQL("CREATE DATABASE {}").format(ident(p.source_db)))
         await execute(
             conn,
-            sql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(
-                ident(p.login), literal(p.password)
-            ),
+            sql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(ident(p.login), literal(p.password)),
             describe=f"CREATE ROLE {p.login} LOGIN PASSWORD <redacted>",
         )
     async with pools.connection(endpoint, p.source_db) as conn:
         await execute(conn, table)
-        await execute(
-            conn, sql.SQL("GRANT SELECT ON public.items TO {}").format(ident(p.login))
-        )
+        await execute(conn, sql.SQL("GRANT SELECT ON public.items TO {}").format(ident(p.login)))
         # FOR TABLE needs only ownership of the table - which the managing role
         # has here, and has through <db>_owner under the operator.
         await execute(
             conn,
-            sql.SQL("CREATE PUBLICATION {} FOR TABLE public.items").format(
-                ident(p.publication)
-            ),
+            sql.SQL("CREATE PUBLICATION {} FOR TABLE public.items").format(ident(p.publication)),
         )
     async with pools.connection(target_endpoint) as conn:
         await execute(conn, sql.SQL("CREATE DATABASE {}").format(ident(p.target_db)))
@@ -134,8 +128,7 @@ async def _cleanup(pools: PoolRegistry, p: Pair) -> None:
     await drop_database_hard(pools, p.target, p.target_db)
 
     superuser_execute(
-        "SELECT pg_terminate_backend(active_pid) FROM pg_replication_slots "
-        "WHERE slot_name = %s AND active_pid IS NOT NULL",
+        "SELECT pg_terminate_backend(active_pid) FROM pg_replication_slots WHERE slot_name = %s AND active_pid IS NOT NULL",
         (p.subscription,),
     )
     for _ in range(20):
@@ -146,8 +139,7 @@ async def _cleanup(pools: PoolRegistry, p: Pair) -> None:
             break
         await asyncio.sleep(0.25)
     superuser_execute(
-        "SELECT pg_drop_replication_slot(slot_name) FROM pg_replication_slots "
-        "WHERE slot_name = %s",
+        "SELECT pg_drop_replication_slot(slot_name) FROM pg_replication_slots WHERE slot_name = %s",
         (p.subscription,),
     )
     await drop_database_hard(pools, p.source, p.source_db)
@@ -211,19 +203,12 @@ async def _write_and_await(pools: PoolRegistry, p: Pair, row_id: int, label: str
 
     async def arrived() -> bool:
         async with pools.connection(p.target, p.target_db) as conn:
-            return (
-                await fetch_scalar(
-                    conn, sql.SQL("SELECT label FROM public.items WHERE id = %s"), (row_id,)
-                )
-                == label
-            )
+            return await fetch_scalar(conn, sql.SQL("SELECT label FROM public.items WHERE id = %s"), (row_id,)) == label
 
     await _eventually(arrived, f"row {row_id} on the target")
 
 
-async def test_rds_replication_is_granted_without_the_managing_role_gaining_it(
-    pools, pair
-) -> None:
+async def test_rds_replication_is_granted_without_the_managing_role_gaining_it(pools, pair) -> None:
     """The grant works as on RDS, and the emulation reaches only the login."""
     async with pools.connection(pair.source) as conn:
         await execute(conn, sql.SQL("GRANT rds_replication TO {}").format(ident(pair.login)))
@@ -253,9 +238,7 @@ async def test_rows_stream_from_source_to_target(pools, pair) -> None:
 
     async def converged() -> bool:
         async with pools.connection(pair.target, pair.target_db) as conn:
-            rows = await fetch_scalar(
-                conn, sql.SQL("SELECT string_agg(id || '=' || label, ',' ORDER BY id) FROM public.items")
-            )
+            rows = await fetch_scalar(conn, sql.SQL("SELECT string_agg(id || '=' || label, ',' ORDER BY id) FROM public.items"))
             return rows == "1=changed"
 
     await _eventually(converged, "the update and delete on the target")
@@ -281,9 +264,7 @@ async def test_a_new_password_and_connection_resume_streaming(pools, pair) -> No
     async with pools.connection(pair.target, pair.target_db) as conn:
         await execute(
             conn,
-            sql.SQL("ALTER SUBSCRIPTION {} CONNECTION {}").format(
-                ident(pair.subscription), literal(pair.conninfo(rotated))
-            ),
+            sql.SQL("ALTER SUBSCRIPTION {} CONNECTION {}").format(ident(pair.subscription), literal(pair.conninfo(rotated))),
             describe=f"ALTER SUBSCRIPTION {pair.subscription} CONNECTION <redacted>",
         )
     await _write_and_await(pools, pair, 2, "after")
@@ -305,9 +286,7 @@ async def test_drop_subscription_removes_the_slot_and_the_login_can_go(pools, pa
         assert await _slot(conn, pair.subscription) is None
     async with pools.connection(pair.source, pair.source_db) as conn:
         await execute(conn, sql.SQL("DROP PUBLICATION {}").format(ident(pair.publication)))
-        await execute(
-            conn, sql.SQL("REVOKE SELECT ON public.items FROM {}").format(ident(pair.login))
-        )
+        await execute(conn, sql.SQL("REVOKE SELECT ON public.items FROM {}").format(ident(pair.login)))
     async with pools.connection(pair.source) as conn:
         await execute(conn, sql.SQL("REVOKE rds_replication FROM {}").format(ident(pair.login)))
         await execute(conn, sql.SQL("DROP ROLE {}").format(ident(pair.login)))

@@ -122,20 +122,12 @@ async def apply_schema_privileges(
     duplicate GRANT as a no-op.
     """
     statements: list[sql.Composed] = []
-    if options.revoke_public_schema_create and not (
-        schema == "public" and options.public_schema_locked_by_default
-    ):
+    if options.revoke_public_schema_create and not (schema == "public" and options.public_schema_locked_by_default):
         # PUBLIC holds CREATE on `public` before PostgreSQL 15; leaving it means
         # any role that can connect can create objects outside the model.
-        statements.append(
-            sql.SQL("REVOKE CREATE ON SCHEMA {} FROM PUBLIC").format(ident(schema))
-        )
-    statements.append(
-        sql.SQL("GRANT ALL ON SCHEMA {} TO {}").format(ident(schema), ident(roles.owner))
-    )
-    statements.append(
-        sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(ident(schema), idents(roles.readers))
-    )
+        statements.append(sql.SQL("REVOKE CREATE ON SCHEMA {} FROM PUBLIC").format(ident(schema)))
+    statements.append(sql.SQL("GRANT ALL ON SCHEMA {} TO {}").format(ident(schema), ident(roles.owner)))
+    statements.append(sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(ident(schema), idents(roles.readers)))
     for statement in statements:
         try:
             await execute(conn, statement)
@@ -204,8 +196,7 @@ async def _grant_relations(
         return
     except InsufficientPrivilege as exc:
         log.warning(
-            "cannot grant on every relation in %s to %s (%s); granting on those "
-            "whose owner the managing role can act as",
+            "cannot grant on every relation in %s to %s (%s); granting on those whose owner the managing role can act as",
             schema,
             role,
             exc,
@@ -266,39 +257,27 @@ async def _default_privileges_for(
     level_key: str,
     options: GrantOptions,
 ) -> None:
-    prefix = sql.SQL("ALTER DEFAULT PRIVILEGES FOR ROLE {} IN SCHEMA {}").format(
-        ident(creator), ident(schema)
+    prefix = sql.SQL("ALTER DEFAULT PRIVILEGES FOR ROLE {} IN SCHEMA {}").format(ident(creator), ident(schema))
+    await execute(
+        conn,
+        sql.SQL("{} GRANT {} ON TABLES TO {}").format(prefix, _privilege_list(TABLE_PRIVILEGES[level_key]), ident(role)),
     )
     await execute(
         conn,
-        sql.SQL("{} GRANT {} ON TABLES TO {}").format(
-            prefix, _privilege_list(TABLE_PRIVILEGES[level_key]), ident(role)
-        ),
-    )
-    await execute(
-        conn,
-        sql.SQL("{} GRANT {} ON SEQUENCES TO {}").format(
-            prefix, _privilege_list(SEQUENCE_PRIVILEGES[level_key]), ident(role)
-        ),
+        sql.SQL("{} GRANT {} ON SEQUENCES TO {}").format(prefix, _privilege_list(SEQUENCE_PRIVILEGES[level_key]), ident(role)),
     )
     if level_key == "readWrite" or options.grant_execute_to_read_only:
         await execute(
             conn,
-            sql.SQL("{} GRANT {} ON FUNCTIONS TO {}").format(
-                prefix, _privilege_list(ROUTINE_PRIVILEGES[level_key]), ident(role)
-            ),
+            sql.SQL("{} GRANT {} ON FUNCTIONS TO {}").format(prefix, _privilege_list(ROUTINE_PRIVILEGES[level_key]), ident(role)),
         )
     await execute(
         conn,
-        sql.SQL("{} GRANT {} ON TYPES TO {}").format(
-            prefix, _privilege_list(TYPE_PRIVILEGES[level_key]), ident(role)
-        ),
+        sql.SQL("{} GRANT {} ON TYPES TO {}").format(prefix, _privilege_list(TYPE_PRIVILEGES[level_key]), ident(role)),
     )
 
 
-async def observed_schema_grants(
-    conn: AsyncConnection, roles: GroupRoles
-) -> dict[str, list[str]]:
+async def observed_schema_grants(conn: AsyncConnection, roles: GroupRoles) -> dict[str, list[str]]:
     """Schema-level privileges actually held by each group role.
 
     Reported on status so the effective model is visible without a psql session.
@@ -327,9 +306,7 @@ async def observed_schema_grants(
     grants: dict[str, list[str]] = {}
     for schema_name, role_name, privileges in rows:
         if privileges:
-            grants.setdefault(str(schema_name), []).append(
-                f"{role_name}:{'+'.join(privileges)}"
-            )
+            grants.setdefault(str(schema_name), []).append(f"{role_name}:{'+'.join(privileges)}")
     return grants
 
 
@@ -347,9 +324,7 @@ class UngrantedObjects:
     owners: tuple[str, ...] = ()
 
 
-async def ungranted_objects(
-    conn: AsyncConnection, schemas: list[str], roles: GroupRoles
-) -> UngrantedObjects:
+async def ungranted_objects(conn: AsyncConnection, schemas: list[str], roles: GroupRoles) -> UngrantedObjects:
     """Tables and sequences in ``schemas`` the RW or RO group lacks access to.
 
     A ``GRANT`` by a role that cannot act as the object's owner only warns, so
@@ -395,9 +370,7 @@ async def ungranted_objects(
     )
 
 
-async def schema_gap_owners(
-    conn: AsyncConnection, schemas: list[str], roles: GroupRoles
-) -> set[str]:
+async def schema_gap_owners(conn: AsyncConnection, schemas: list[str], roles: GroupRoles) -> set[str]:
     """Owners of declared schemas where a group still lacks its schema privileges.
 
     USAGE for all three groups and CREATE for the owner group, read back as

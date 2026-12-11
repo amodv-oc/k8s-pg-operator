@@ -25,9 +25,7 @@ SPEC = PushSecretSpec.model_validate(
 )
 
 
-def _build(
-    spec: PushSecretSpec = SPEC, api_version: str = "external-secrets.io/v1alpha1"
-):
+def _build(spec: PushSecretSpec = SPEC, api_version: str = "external-secrets.io/v1alpha1"):
     return build_push_secret(
         spec,
         api_version=api_version,
@@ -56,16 +54,12 @@ def test_api_version_without_a_group_is_rejected() -> None:
 def test_body_targets_the_configured_api_version() -> None:
     assert _build()["apiVersion"] == "external-secrets.io/v1alpha1"
     # Retargeting the version is a values change, not a code change.
-    assert _build(api_version="external-secrets.io/v1")["apiVersion"] == (
-        "external-secrets.io/v1"
-    )
+    assert _build(api_version="external-secrets.io/v1")["apiVersion"] == ("external-secrets.io/v1")
 
 
 def test_body_selects_the_generated_secret() -> None:
     body = _build()
-    assert body["spec"]["selector"] == {
-        "secret": {"name": "orders-api-pg-credentials"}
-    }
+    assert body["spec"]["selector"] == {"secret": {"name": "orders-api-pg-credentials"}}
 
 
 def test_all_keys_are_bundled_into_one_atomic_write() -> None:
@@ -100,16 +94,12 @@ def test_keys_are_selected_by_an_anchored_pattern() -> None:
 
 
 def test_keys_can_be_restricted() -> None:
-    spec = PushSecretSpec.model_validate(
-        {"secretStoreRefs": [{"name": "aws-sm"}], "keys": ["password"]}
-    )
+    spec = PushSecretSpec.model_validate({"secretStoreRefs": [{"name": "aws-sm"}], "keys": ["password"]})
     assert _build(spec)["spec"]["dataTo"][0]["match"]["regexp"] == "^(?:password)$"
 
 
 def test_regex_metacharacters_in_a_key_are_escaped() -> None:
-    spec = PushSecretSpec.model_validate(
-        {"secretStoreRefs": [{"name": "aws-sm"}], "keys": ["ca.crt"]}
-    )
+    spec = PushSecretSpec.model_validate({"secretStoreRefs": [{"name": "aws-sm"}], "keys": ["ca.crt"]})
     pattern = _build(spec)["spec"]["dataTo"][0]["match"]["regexp"]
     assert re.compile(pattern).search("ca.crt")
     # The dot must not act as a wildcard.
@@ -146,17 +136,13 @@ def test_deletion_policy_defaults_to_leaving_the_remote_value() -> None:
 
 def test_refresh_interval_is_omitted_unless_set() -> None:
     assert "refreshInterval" not in _build()["spec"]
-    spec = PushSecretSpec.model_validate(
-        {"secretStoreRefs": [{"name": "aws-sm"}], "refreshInterval": "1h"}
-    )
+    spec = PushSecretSpec.model_validate({"secretStoreRefs": [{"name": "aws-sm"}], "refreshInterval": "1h"})
     assert _build(spec)["spec"]["refreshInterval"] == "1h"
 
 
 def test_store_kind_defaults_to_cluster_scope() -> None:
     spec = PushSecretSpec.model_validate({"secretStoreRefs": [{"name": "aws-sm"}]})
-    assert _build(spec)["spec"]["secretStoreRefs"] == [
-        {"name": "aws-sm", "kind": "ClusterSecretStore"}
-    ]
+    assert _build(spec)["spec"]["secretStoreRefs"] == [{"name": "aws-sm", "kind": "ClusterSecretStore"}]
 
 
 def test_labels_and_annotations_are_merged() -> None:
@@ -233,9 +219,7 @@ async def test_upgrade_clears_the_legacy_per_property_data_field() -> None:
         "metadata": dict(body["metadata"]),
         "spec": {
             "selector": {"secret": {"name": "orders-api-pg-credentials"}},
-            "data": [
-                {"match": {"secretKey": "username", "remoteRef": {"property": "u"}}}
-            ],
+            "data": [{"match": {"secretKey": "username", "remoteRef": {"property": "u"}}}],
         },
     }
     k8s.custom.objects[("pushsecrets", "team-a", "orders-api-pg-push")] = legacy
@@ -272,9 +256,4 @@ async def test_a_converged_push_secret_is_left_alone() -> None:
     ],
 )
 def test_remote_key_templating(template: str, expected: str) -> None:
-    assert (
-        render_remote_key(
-            template, namespace="team-a", name="orders-api", username="orders_api"
-        )
-        == expected
-    )
+    assert render_remote_key(template, namespace="team-a", name="orders-api", username="orders_api") == expected

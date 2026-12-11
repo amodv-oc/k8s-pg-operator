@@ -86,9 +86,7 @@ def create_app() -> FastAPI:
     app.include_router(overview.router, prefix="/api/v1")
 
     @app.exception_handler(OperatorError)
-    async def operator_error_handler(
-        request: Request, exc: OperatorError
-    ) -> JSONResponse:
+    async def operator_error_handler(request: Request, exc: OperatorError) -> JSONResponse:
         del request
         return JSONResponse(status_code=502, content={"detail": str(exc)})
 

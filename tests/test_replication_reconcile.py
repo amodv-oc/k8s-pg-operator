@@ -49,9 +49,7 @@ def _database(namespace: str, name: str, instance: str, **spec: Any) -> dict[str
     }
 
 
-def _replication(
-    name: str, source: str, target: str, namespace: str = "team-a", **spec: Any
-) -> dict[str, Any]:
+def _replication(name: str, source: str, target: str, namespace: str = "team-a", **spec: Any) -> dict[str, Any]:
     return {
         "apiVersion": GROUP_VERSION,
         "kind": "PostgresReplication",
@@ -111,31 +109,40 @@ def _with_status(obj: dict[str, Any], **ends: str) -> dict[str, Any]:
 
 async def test_an_end_that_moved_under_its_objects_is_refused(ctx, k8s) -> None:
     """Converging the new end would orphan the old slot, which teardown finds only through status."""
-    obj = _store(k8s, _with_status(
-        _replication("to-reporting", "orders", "orders-copy"),
-        source="old-prod/orders",
-        target="reporting/orders_copy",
-    ))
+    obj = _store(
+        k8s,
+        _with_status(
+            _replication("to-reporting", "orders", "orders-copy"),
+            source="old-prod/orders",
+            target="reporting/orders_copy",
+        ),
+    )
     with pytest.raises(ConfigurationError, match=r"now resolves to prod/orders.*old-prod/orders"):
         await resolve_replication(ctx, obj)
 
 
 async def test_a_moved_target_database_is_refused(ctx, k8s) -> None:
-    obj = _store(k8s, _with_status(
-        _replication("to-reporting", "orders", "orders-copy"),
-        source="prod/orders",
-        target="reporting/orders_copy_v1",
-    ))
+    obj = _store(
+        k8s,
+        _with_status(
+            _replication("to-reporting", "orders", "orders-copy"),
+            source="prod/orders",
+            target="reporting/orders_copy_v1",
+        ),
+    )
     with pytest.raises(ConfigurationError, match="target PostgresDB team-a/orders-copy"):
         await resolve_replication(ctx, obj)
 
 
 async def test_ends_matching_status_resolve(ctx, k8s) -> None:
-    obj = _store(k8s, _with_status(
-        _replication("to-reporting", "orders", "orders-copy"),
-        source="prod/orders",
-        target="reporting/orders_copy",
-    ))
+    obj = _store(
+        k8s,
+        _with_status(
+            _replication("to-reporting", "orders", "orders-copy"),
+            source="prod/orders",
+            target="reporting/orders_copy",
+        ),
+    )
     assert (await resolve_replication(ctx, obj)).source.display == "prod/orders"
 
 
@@ -159,9 +166,7 @@ async def _result(ctx, k8s, **fields: Any) -> ReplicationResult:
 
 
 async def test_a_subscribed_replication_is_ready(ctx, k8s) -> None:
-    result = await _result(
-        ctx, k8s, published=["public.a", "public.b"], subscribed={"public.a": "r", "public.b": "d"}
-    )
+    result = await _result(ctx, k8s, published=["public.a", "public.b"], subscribed={"public.a": "r", "public.b": "d"})
     status = build_status(result, None, 2)
     assert status["phase"] == "Ready"
     conditions = {c["type"]: c for c in status["conditions"]}
@@ -169,7 +174,12 @@ async def test_a_subscribed_replication_is_ready(ctx, k8s) -> None:
     assert conditions["Drifted"]["status"] == "False"
     assert conditions["Synced"]["status"] == "True"
     assert status["tables"] == {
-        "published": 2, "subscribed": 2, "ready": 1, "syncing": 1, "excluded": 0, "display": "1/2",
+        "published": 2,
+        "subscribed": 2,
+        "ready": 1,
+        "syncing": 1,
+        "excluded": 0,
+        "display": "1/2",
     }
     assert status["source"]["slot"] == status["target"]["subscription"]
     assert "1 of 2 subscribed table(s) ready" in conditions["Ready"]["message"]
@@ -201,9 +211,7 @@ async def test_the_password_never_reaches_status() -> None:
     from pg_operator.reconcile.replication import ReplicationEnd
 
     end = ReplicationEnd("team-a", "orders", "prod", "orders", "prod.rds", 5432)
-    result = ReplicationResult(
-        source=end, target=end, names=replication_names("team-a", "x"), password="s3cret-value"
-    )
+    result = ReplicationResult(source=end, target=end, names=replication_names("team-a", "x"), password="s3cret-value")
     assert "s3cret-value" not in repr(result)
     assert "s3cret-value" not in repr(build_status(result, None, 1))
 
@@ -242,7 +250,8 @@ async def test_a_replaced_login_stays_known_until_it_is_removed(ctx, k8s) -> Non
     from pg_operator.reconcile.replication import _take_login
 
     result = await _result(
-        ctx, k8s,
+        ctx,
+        k8s,
         credentials={"namespace": "pg-operator", "name": "pgop-repl.team-a.x", "generated": True},
         created={"publication": True, "login": True, "secret": True},
         granted=["rds_replication", "orders_ro"],
@@ -266,12 +275,11 @@ async def test_a_replaced_login_stays_known_until_it_is_removed(ctx, k8s) -> Non
     # Secret - is the one waiting to be removed.
     result.granted.append("orders_ro")
     _take_login(
-        result, "pgop_repl_x",
+        result,
+        "pgop_repl_x",
         credentials={"namespace": "pg-operator", "name": "pgop-repl.team-a.x", "generated": True},
     )
-    assert result.superseded == [
-        {"login": "byo_login", "created": False, "grantedMemberships": ["orders_ro"]}
-    ]
+    assert result.superseded == [{"login": "byo_login", "created": False, "grantedMemberships": ["orders_ro"]}]
     assert sorted(result.granted) == ["orders_ro", "rds_replication"]
     assert result.created["login"] is True and result.created["secret"] is True
 
@@ -347,9 +355,7 @@ async def test_a_chain_without_a_loop_is_accepted(ctx, k8s) -> None:
 
 async def test_an_aliased_database_cannot_hide_a_cycle(ctx, k8s) -> None:
     """A second PostgresDB naming the same physical database is the same node."""
-    k8s.custom.add(
-        _database("team-a", "copy-alias", "reporting", databaseName="orders_copy"), PLURAL_DATABASE
-    )
+    k8s.custom.add(_database("team-a", "copy-alias", "reporting", databaseName="orders_copy"), PLURAL_DATABASE)
     _store(k8s, _replication("prod-to-reporting", "orders", "orders-copy"))
     back = _store(k8s, _replication("back-via-alias", "copy-alias", "orders"))
     with pytest.raises(ConfigurationError, match="cycle"):
@@ -377,11 +383,14 @@ async def test_a_new_reverse_replication_does_not_stop_the_streaming_one(ctx, k8
     and D6's unpublish of a table that lost its replica identity - while its
     subscription streams on regardless.
     """
-    streaming = _store(k8s, _streaming(
-        _replication("prod-to-reporting", "orders", "orders-copy"),
-        source="prod/orders",
-        target="reporting/orders_copy",
-    ))
+    streaming = _store(
+        k8s,
+        _streaming(
+            _replication("prod-to-reporting", "orders", "orders-copy"),
+            source="prod/orders",
+            target="reporting/orders_copy",
+        ),
+    )
     newcomer = _store(k8s, _replication("newcomer", "orders-copy", "orders"))
 
     await resolve_replication(ctx, streaming)
@@ -397,11 +406,14 @@ async def test_an_older_replication_yields_to_a_younger_one_already_streaming(ct
     older = _replication("prod-to-reporting", "orders", "orders-copy")
     older["metadata"]["creationTimestamp"] = "2026-09-01T00:00:00Z"
     _store(k8s, older)
-    younger = _store(k8s, _streaming(
-        _replication("reporting-to-prod", "orders-copy", "orders"),
-        source="reporting/orders_copy",
-        target="prod/orders",
-    ))
+    younger = _store(
+        k8s,
+        _streaming(
+            _replication("reporting-to-prod", "orders-copy", "orders"),
+            source="reporting/orders_copy",
+            target="prod/orders",
+        ),
+    )
 
     await resolve_replication(ctx, younger)
     with pytest.raises(ConfigurationError, match="cycle with team-a/reporting-to-prod"):
@@ -429,12 +441,12 @@ async def test_of_two_new_replications_in_a_loop_only_the_younger_is_refused(ctx
 
 async def test_two_streaming_replications_in_a_loop_both_report_it(ctx, k8s) -> None:
     """A live loop: whichever came first, it is real, and each side says so."""
-    forward = _store(k8s, _streaming(
-        _replication("forward", "orders", "orders-copy"), source="prod/orders", target="reporting/orders_copy"
-    ))
-    back = _store(k8s, _streaming(
-        _replication("back", "orders-copy", "orders"), source="reporting/orders_copy", target="prod/orders"
-    ))
+    forward = _store(
+        k8s, _streaming(_replication("forward", "orders", "orders-copy"), source="prod/orders", target="reporting/orders_copy")
+    )
+    back = _store(
+        k8s, _streaming(_replication("back", "orders-copy", "orders"), source="reporting/orders_copy", target="prod/orders")
+    )
     with pytest.raises(ConfigurationError, match="cycle with team-a/back"):
         await resolve_replication(ctx, forward)
     with pytest.raises(ConfigurationError, match="cycle with team-a/forward"):
@@ -447,14 +459,15 @@ async def test_a_streaming_replication_counts_where_status_puts_it(ctx, k8s) -> 
     Here its target PostgresDB was deleted under RETAIN - the database and the
     subscription in it stay - so its spec no longer resolves.
     """
-    k8s.custom.add(
-        _database("team-a", "copy-alias", "reporting", databaseName="orders_copy"), PLURAL_DATABASE
+    k8s.custom.add(_database("team-a", "copy-alias", "reporting", databaseName="orders_copy"), PLURAL_DATABASE)
+    _store(
+        k8s,
+        _streaming(
+            _replication("prod-to-reporting", "orders", "orders-copy"),
+            source="prod/orders",
+            target="reporting/orders_copy",
+        ),
     )
-    _store(k8s, _streaming(
-        _replication("prod-to-reporting", "orders", "orders-copy"),
-        source="prod/orders",
-        target="reporting/orders_copy",
-    ))
     del k8s.custom.objects[(PLURAL_DATABASE, "team-a", "orders-copy")]
 
     back = _store(k8s, _replication("back", "copy-alias", "orders"))
@@ -619,22 +632,20 @@ async def test_reads_per_pass_do_not_grow_with_other_replications(ctx, k8s, monk
     ("message", "expected"),
     [
         (
-            "could not connect to the publisher: connection to server at \"src\" failed: "
+            'could not connect to the publisher: connection to server at "src" failed: '
             "FATAL:  permission denied to start WAL sender",
             "ReplicationRefused",
         ),
         (
-            "could not connect to the publisher: FATAL:  must be superuser or replication role "
-            "to start walsender",
+            "could not connect to the publisher: FATAL:  must be superuser or replication role to start walsender",
             "ReplicationRefused",
         ),
         (
-            "could not connect to the publisher: connection to server at \"src\" failed: "
-            "Connection timed out",
+            'could not connect to the publisher: connection to server at "src" failed: Connection timed out',
             "SourceUnreachableFromTarget",
         ),
         (
-            "could not connect to the publisher: connection to server at \"src\" failed: "
+            'could not connect to the publisher: connection to server at "src" failed: '
             "server does not support SSL, but SSL was required",
             "SourceUnreachableFromTarget",
         ),

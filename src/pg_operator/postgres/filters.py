@@ -33,9 +33,7 @@ def render_row_filter(row_filter: RowFilter) -> sql.Composed:
     column's own type: ``'100'`` compares with an integer column as 100.
     """
     joiner = _CONJUNCTIONS[row_filter.conjunction]
-    return sql.SQL("({})").format(
-        joiner.join(_render_predicate(predicate) for predicate in row_filter.predicates)
-    )
+    return sql.SQL("({})").format(joiner.join(_render_predicate(predicate) for predicate in row_filter.predicates))
 
 
 def _render_predicate(predicate: FilterPredicate) -> sql.Composed:
@@ -47,9 +45,7 @@ def _render_predicate(predicate: FilterPredicate) -> sql.Composed:
     if predicate.op == "In":
         operands = sql.SQL(", ").join(sql.Literal(value) for value in predicate.values or [])
         return sql.SQL("({} IN ({}))").format(column, operands)
-    return sql.SQL("({} {} {})").format(
-        column, _COMPARISONS[predicate.op], sql.Literal(predicate.value)
-    )
+    return sql.SQL("({} {} {})").format(column, _COMPARISONS[predicate.op], sql.Literal(predicate.value))
 
 
 def fingerprint(row_filter: RowFilter) -> str:

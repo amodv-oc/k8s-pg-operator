@@ -50,21 +50,15 @@ def condition(
     return entry
 
 
-def merge_conditions(
-    existing: list[dict[str, Any]] | None, updates: list[dict[str, Any]]
-) -> list[dict[str, Any]]:
+def merge_conditions(existing: list[dict[str, Any]] | None, updates: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Merge new conditions over existing ones, preserving transition times."""
-    by_type: dict[str, dict[str, Any]] = {
-        str(entry.get("type")): dict(entry) for entry in existing or []
-    }
+    by_type: dict[str, dict[str, Any]] = {str(entry.get("type")): dict(entry) for entry in existing or []}
     for update in updates:
         type_ = str(update["type"])
         previous = by_type.get(type_)
         if previous and previous.get("status") == update.get("status"):
             # Same status: keep the original transition time, refresh the detail.
-            update = {**update, "lastTransitionTime": previous.get(
-                "lastTransitionTime", update["lastTransitionTime"]
-            )}
+            update = {**update, "lastTransitionTime": previous.get("lastTransitionTime", update["lastTransitionTime"])}
         by_type[type_] = update
 
     ordered = [by_type.pop(type_) for type_ in _CONDITION_ORDER if type_ in by_type]
@@ -73,9 +67,7 @@ def merge_conditions(
 
 
 def ready(message: str, generation: int | None = None) -> dict[str, Any]:
-    return condition(
-        COND_READY, "True", "Reconciled", message, observed_generation=generation
-    )
+    return condition(COND_READY, "True", "Reconciled", message, observed_generation=generation)
 
 
 def not_ready(reason: str, message: str, generation: int | None = None) -> dict[str, Any]:
@@ -93,21 +85,15 @@ def pending(reason: str, message: str, generation: int | None = None) -> dict[st
 
 
 def reachable(message: str, generation: int | None = None) -> dict[str, Any]:
-    return condition(
-        COND_REACHABLE, "True", "Connected", message, observed_generation=generation
-    )
+    return condition(COND_REACHABLE, "True", "Connected", message, observed_generation=generation)
 
 
 def unreachable(reason: str, message: str, generation: int | None = None) -> dict[str, Any]:
-    return condition(
-        COND_REACHABLE, "False", reason, message, observed_generation=generation
-    )
+    return condition(COND_REACHABLE, "False", reason, message, observed_generation=generation)
 
 
 def synced(message: str = "", generation: int | None = None) -> dict[str, Any]:
-    return condition(
-        COND_SYNCED, "True", "InSync", message, observed_generation=generation
-    )
+    return condition(COND_SYNCED, "True", "InSync", message, observed_generation=generation)
 
 
 def not_synced(reason: str, message: str, generation: int | None = None) -> dict[str, Any]:
@@ -127,14 +113,15 @@ def drifted(
     not* - an unownable schema, a parameter it may not set, an immutable field -
     passes its own reason, so the condition never misattributes the cause.
     """
-    return condition(
-        COND_DRIFTED, "True", reason, message, observed_generation=generation
-    )
+    return condition(COND_DRIFTED, "True", reason, message, observed_generation=generation)
 
 
 def no_drift(generation: int | None = None) -> dict[str, Any]:
     return condition(
-        COND_DRIFTED, "False", "NoDrift", "live state matches spec",
+        COND_DRIFTED,
+        "False",
+        "NoDrift",
+        "live state matches spec",
         observed_generation=generation,
     )
 
@@ -147,11 +134,7 @@ def phase_from_conditions(conditions: list[dict[str, Any]]) -> str:
         return "Pending"
     if ready_cond.get("status") == "True":
         streaming = by_type.get(COND_STREAMING)
-        if (
-            streaming is not None
-            and streaming.get("status") == "False"
-            and streaming.get("reason") in DEGRADING_REASONS
-        ):
+        if streaming is not None and streaming.get("status") == "False" and streaming.get("reason") in DEGRADING_REASONS:
             # Ahead of Drifted: data not flowing outranks a table held back.
             return "Degraded"
         drift = by_type.get(COND_DRIFTED)

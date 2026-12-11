@@ -57,12 +57,12 @@ def test_validate_accepts_legal_identifiers(value: str) -> None:
 @pytest.mark.parametrize(
     "value",
     [
-        "Orders",          # uppercase would need quoting to round-trip
-        "my-app",          # hyphen is not legal unquoted
-        "2fast",           # cannot start with a digit
-        'ev"il',           # quote
-        "drop table x",    # whitespace
-        "x" * 64,          # over NAMEDATALEN-1
+        "Orders",  # uppercase would need quoting to round-trip
+        "my-app",  # hyphen is not legal unquoted
+        "2fast",  # cannot start with a digit
+        'ev"il',  # quote
+        "drop table x",  # whitespace
+        "x" * 64,  # over NAMEDATALEN-1
         "",
     ],
 )
