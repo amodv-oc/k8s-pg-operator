@@ -162,7 +162,7 @@ def _attribute_clauses(
     Emitting only differences is not just tidiness. PostgreSQL refuses
     ``ALTER ROLE ... NOREPLICATION`` from a role that lacks REPLICATION *even
     when the target already has NOREPLICATION*, and the RDS master user holds
-    neither REPLICATION nor BYPASSRLS — so restating the current value would
+    neither REPLICATION nor BYPASSRLS, so restating the current value would
     make every reconcile of an existing user fail.
     """
     clauses: list[sql.Composable] = []
@@ -273,7 +273,7 @@ async def password_matches(
 ) -> bool | None:
     """Check a stored password against a candidate without connecting as the role.
 
-    Returns ``None`` when the check cannot be performed — the managing role
+    Returns ``None`` when the check cannot be performed: the managing role
     cannot read ``pg_authid`` (the usual case on RDS), or the stored verifier is
     a format this cannot verify. Callers treat ``None`` as "assume it matches"
     so a reconcile never rewrites a working credential on a guess.
@@ -388,15 +388,15 @@ async def ensure_self_membership(
     Two distinct rights are needed, and on PostgreSQL 16+ neither is granted by
     default even to the role that created the group:
 
-    * ``SET`` — required to name the group as an owner
+    * ``SET``: required to name the group as an owner
       (``CREATE DATABASE ... OWNER``, ``ALTER DATABASE ... OWNER TO``).
-    * ``INHERIT`` — required to then *act* as the owner: ``CREATE SCHEMA``,
+    * ``INHERIT``: required to then *act* as the owner: ``CREATE SCHEMA``,
       ``ALTER DATABASE ... SET``, ``ALTER DEFAULT PRIVILEGES``,
       ``CREATE EXTENSION``.
 
     From PostgreSQL 16 a CREATEROLE role that creates a role receives
     ``ADMIN OPTION`` but ``INHERIT FALSE, SET FALSE``, so membership alone is
-    not enough — and because ``GRANT`` and ``REVOKE`` only *warn* when the
+    not enough. And because ``GRANT`` and ``REVOKE`` only *warn* when the
     grantor lacks authority, getting this wrong produces a database with no
     grants on it rather than an error. ``per_grant_options`` selects the
     PostgreSQL 16+ syntax; earlier versions control inheritance through the
@@ -501,7 +501,7 @@ async def set_default_role_in_database(
 
     Without this, a human or migration job in the owner group creates tables
     owned by their own login role, and the group's DEFAULT PRIVILEGES never
-    apply — the classic cause of "the RW user cannot see the new table".
+    apply: the classic cause of "the RW user cannot see the new table".
     """
     await execute(
         conn,

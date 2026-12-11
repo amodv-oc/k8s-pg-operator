@@ -261,7 +261,7 @@ async def publish_paused(kind: str, plural: str, body: kopf.Body, logger: Any) -
     """Record that reconciliation is suspended, and touch nothing else.
 
     ``spec.paused`` is an escape hatch for taking the operator out of the loop
-    on one resource — during a manual migration, or to stop a reconcile loop
+    on one resource: during a manual migration, or to stop a reconcile loop
     fighting a human. It must therefore short-circuit before any connection is
     opened, which is why it is handled here rather than inside a reconciler.
     """

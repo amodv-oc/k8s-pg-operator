@@ -85,7 +85,7 @@ def managed_labels(
     """Labels stamped on every object the operator creates.
 
     Owner references cannot cross namespaces, so these labels are what makes a
-    generated Secret traceable — and garbage-collectable — when it lives outside
+    generated Secret traceable, and garbage-collectable, when it lives outside
     its resource's namespace.
     """
     labels = {
@@ -114,7 +114,7 @@ async def apply_secret(
 
     An existing Secret is patched rather than replaced so that keys written by
     other controllers survive, and the patch is skipped entirely when the
-    managed keys already match — which keeps a steady-state reconcile from
+    managed keys already match, which keeps a steady-state reconcile from
     bumping ``resourceVersion`` and re-triggering watchers.
 
     No owner reference is set. Owner references cannot cross namespaces, and a

@@ -193,7 +193,7 @@ async def drop_database_hard(
     """Remove a test database, retrying while sessions are still going away.
 
     Closing a client pool returns once the sockets are closed, but the server
-    backend can take a moment to exit — and a backend that appears after the
+    backend can take a moment to exit, and a backend that appears after the
     session snapshot cannot be signalled without membership in its role. That
     race is a test-harness concern (in production the finalizer simply retries),
     so it is absorbed here rather than left to flake.

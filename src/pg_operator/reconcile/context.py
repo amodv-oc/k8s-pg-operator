@@ -218,7 +218,7 @@ class ReconcileContext:
         return info
 
     def invalidate(self, instance: str) -> None:
-        """Forget cached capability data — used when an instance spec changes.
+        """Forget cached capability data; called when an instance spec changes.
 
         Scoped to the one instance: a spec change on one server must not force
         every other server to be re-probed.

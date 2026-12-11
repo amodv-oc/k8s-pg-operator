@@ -3,7 +3,7 @@
 Client creation is deferred and retried rather than done once at startup. A
 cluster that is briefly unreachable then leaves the container running and
 reporting the reason through ``/readyz``, instead of crash-looping with the
-error buried in a restarted container's logs — and ``/healthz`` keeps answering,
+error buried in a restarted container's logs. ``/healthz`` keeps answering,
 so liveness stays an honest signal about the process.
 """
 

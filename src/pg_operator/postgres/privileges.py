@@ -1,7 +1,7 @@
 """The OWNER / RW / RO privilege model.
 
 Each PostgresDB is backed by three NOLOGIN group roles. Login roles never
-receive object privileges directly — they are granted membership of a group, so
+receive object privileges directly; they are granted membership of a group, so
 a privilege fix applies to every member at once and no per-user re-granting is
 needed when a schema is added.
 
@@ -16,7 +16,7 @@ Grants are applied twice for a reason:
 * ``ALTER DEFAULT PRIVILEGES FOR ROLE <db>_owner`` covers objects created
   *later*. Default privileges are keyed on the creating role, which is why
   members of the owner group get ``role`` set per-database (see
-  ``roles.set_default_role_in_database``) — otherwise a migration run by a human
+  ``roles.set_default_role_in_database``). Otherwise a migration run by a human
   login role creates tables the RW role cannot see.
 
 Both passes are idempotent, so a periodic reconcile is a no-op in steady state.
@@ -92,7 +92,7 @@ class GroupRoles:
 
     @property
     def readers(self) -> list[str]:
-        """Roles that read but do not own — the ones needing explicit grants."""
+        """Roles that read but do not own: the ones needing explicit grants."""
         return [self.read_write, self.read_only]
 
 

@@ -73,7 +73,7 @@ async def reconcile(body: kopf.Body, logger: Any, **_: object) -> str:
     """Full convergence pass.
 
     The same code path handles creation and every later change, so adding a
-    schema or an extension to an existing PostgresDB is applied here — including
+    schema or an extension to an existing PostgresDB is applied here, including
     the grants and default privileges that make it usable by existing users.
     """
     return await _reconcile(body, logger)

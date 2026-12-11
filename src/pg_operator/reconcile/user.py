@@ -13,7 +13,7 @@ left alone instead of being stripped on the next pass.
 Credentials: the password is generated once and then reused from the Secret the
 operator wrote, so a steady-state reconcile performs no credential write. If the
 Secret has been deleted the password is unrecoverable, so a fresh one is
-generated and applied with ``ALTER ROLE`` — self-healing, not scheduled
+generated and applied with ``ALTER ROLE``: self-healing, not scheduled
 rotation, which this iteration does not implement.
 """
 
@@ -213,7 +213,7 @@ async def _resolve_grants(
 ) -> list[Grant]:
     """Turn each ``spec.access`` entry into a concrete group role.
 
-    The referenced PostgresDB must live on the same instance — a grant cannot
+    The referenced PostgresDB must live on the same instance: a grant cannot
     span PostgreSQL clusters, and silently ignoring the mismatch would leave a
     user believing they had access they do not have.
     """
@@ -393,7 +393,7 @@ async def _ensure_password(
 ) -> None:
     """Make the server's password agree with the credential we will publish.
 
-    ``password_matches`` returns ``None`` when the check is impossible — the
+    ``password_matches`` returns ``None`` when the check is impossible, the
     usual case on RDS, where ``pg_authid`` is not readable. A generated password
     is then applied anyway (the Secret was missing, so nothing else knows the
     old one), while a BYO or already-published password is left alone rather
@@ -535,7 +535,7 @@ async def _check_push_secret_health(
     """Report a PushSecret that external-secrets could not sync.
 
     Without this the credential looks published while the external store never
-    received it — the failure would only be visible on the PushSecret itself.
+    received it, and the failure would only be visible on the PushSecret itself.
     """
     status = await push_secret_status(
         ctx.k8s,

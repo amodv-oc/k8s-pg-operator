@@ -212,7 +212,7 @@ class PoolRegistry:
         return True, None
 
     async def close_database(self, instance: str, dbname: str) -> None:
-        """Drop the pool for one database — required before DROP DATABASE."""
+        """Drop the pool for one database; required before DROP DATABASE."""
         async with self._lock:
             entry = self._pools.pop((instance, dbname), None)
         if entry is not None:

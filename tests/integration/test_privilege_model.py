@@ -242,7 +242,7 @@ async def test_adding_a_schema_later_grants_existing_roles(
     """The scenario from the requirements: a schema added after the fact.
 
     Reconciliation is a full convergence pass, so adding `audit` to the spec
-    creates it and wires up all three group roles — including default
+    creates it and wires up all three group roles, including default
     privileges, so tables created in it afterwards are reachable too.
     """
     name, roles, options, _ = provisioned

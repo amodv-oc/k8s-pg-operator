@@ -81,7 +81,7 @@ def test_all_keys_are_bundled_into_one_atomic_write() -> None:
     entry = spec["dataTo"][0]
     assert entry["remoteKey"] == "prod/team-a/orders-api"
     assert entry["storeRef"] == {"name": "aws-sm", "kind": "ClusterSecretStore"}
-    # No `property` anywhere — that is what makes the push a single write.
+    # No `property` anywhere: that is what makes the push a single write.
     assert "property" not in repr(entry)
 
 
@@ -223,7 +223,7 @@ async def test_upgrade_clears_the_legacy_per_property_data_field() -> None:
 
     Without the null, a PushSecret written by an older operator would keep its
     per-property `data` entries alongside the new `dataTo` and external-secrets
-    would push both — reintroducing the read-modify-write that loses keys.
+    would push both, reintroducing the read-modify-write that loses keys.
     """
     k8s = FakeK8sClient()
     body = _build()

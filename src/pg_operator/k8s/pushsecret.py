@@ -1,7 +1,7 @@
 """external-secrets.io PushSecret management.
 
 The operator does not talk to AWS Secrets Manager (or any other backend)
-itself — it writes a Kubernetes Secret and then declares a PushSecret so
+itself. It writes a Kubernetes Secret and then declares a PushSecret so
 external-secrets mirrors it outward. That keeps backend credentials and
 provider logic entirely inside external-secrets.
 
@@ -58,7 +58,7 @@ def build_push_secret_metadata(spec: PushSecretSpec) -> dict[str, Any] | None:
     """Wrap ``pushSecret.metadata`` in a PushSecretMetadata envelope.
 
     external-secrets reads this document with the *provider's* decoder, so the
-    body is passed through exactly as written — validating it here would mean
+    body is passed through exactly as written: validating it here would mean
     encoding one provider's schema into a provider-agnostic operator. Returns
     ``None`` when nothing was configured, so the emitted body keeps its
     previous shape and steady state stays a no-op.
@@ -76,7 +76,7 @@ def key_match_regexp(keys: list[str]) -> str:
     """Anchored pattern matching exactly ``keys`` and nothing else.
 
     external-secrets tests the pattern with Go's ``regexp.MatchString``, which
-    is unanchored, so ``^(?:...)$`` is required — bare ``port`` would also
+    is unanchored, so ``^(?:...)$`` is required, because bare ``port`` would also
     select a key named ``export_port``.
     """
     return "^(?:" + "|".join(re.escape(key) for key in keys) + ")$"
@@ -92,8 +92,8 @@ def _data_to_entry(
     entry: dict[str, Any] = {
         "storeRef": {"name": ref.name, "kind": ref.kind},
         # A `remoteKey` on dataTo bundles every matched key into one remote
-        # object written by a single PutSecretValue. The alternative — one
-        # `data` entry per key, each with its own `remoteRef.property` — makes
+        # object written by a single PutSecretValue. The alternative (one
+        # `data` entry per key, each with its own `remoteRef.property`) makes
         # every key an independent read-modify-write of the *same* remote
         # object, with no compare-and-swap. Against an eventually consistent
         # store like AWS Secrets Manager those pushes silently lose each

@@ -707,7 +707,7 @@ async def _ensure_schemas(
 
         # Re-applied every pass: this is what makes a newly added schema
         # immediately usable by every existing member of the RW and RO groups.
-        # Attempted even for a schema we do not own — the grants no-op with a
+        # Attempted even for a schema we do not own: the grants no-op with a
         # warning today, and start working the moment ownership is fixed, while
         # status.schemaGrants reports what is actually in force.
         await apply_schema_privileges(conn, schema.name, roles, options)
@@ -893,7 +893,7 @@ async def teardown_database(ctx: ReconcileContext, obj: dict[str, Any]) -> str:
             if not await pgroles.role_exists(conn, role):
                 continue
             if await pgroles.owned_objects_exist(conn, role):
-                # Still owns another database — most often a second PostgresDB
+                # Still owns another database, most often a second PostgresDB
                 # pointed at the same role names.
                 blocked.append(role)
                 continue
@@ -919,7 +919,7 @@ async def _drop_database_safely(
     ``ALLOW_CONNECTIONS false`` first, on every version, so a client cannot
     reconnect between the terminate and the drop. ``WITH (FORCE)`` is preferred
     where available but needs the right to signal other users' backends, which
-    a non-superuser may lack — so a plain drop is tried as a fallback. If the
+    a non-superuser may lack, so a plain drop is tried as a fallback. If the
     drop cannot be completed at all, connections are re-enabled before the
     error propagates, rather than leaving a database nobody can reach.
     """

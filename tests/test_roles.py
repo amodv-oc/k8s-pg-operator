@@ -1,4 +1,4 @@
-"""Password verification and setting parsing — the pure logic in the roles layer."""
+"""Password verification and setting parsing: the pure logic in the roles layer."""
 
 from __future__ import annotations
 

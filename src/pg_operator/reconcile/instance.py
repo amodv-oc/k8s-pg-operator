@@ -1,6 +1,6 @@
 """PostgresInstance reconciliation.
 
-An instance owns no PostgreSQL objects of its own — reconciling it means
+An instance owns no PostgreSQL objects of its own. Reconciling it means
 proving the credentials work, recording what the server can do, and counting the
 resources that depend on it. Everything else keys off that.
 """

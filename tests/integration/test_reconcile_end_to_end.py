@@ -695,7 +695,7 @@ async def test_push_secret_is_created_and_removed(ctx, k8s, provisioned_db, clea
     assert push["apiVersion"] == "external-secrets.io/v1alpha1"
     assert push["spec"]["selector"]["secret"]["name"] == "push-user-pg-credentials"
     assert push["spec"]["deletionPolicy"] == "None"
-    # One bundled write per store, never one entry per key — see README's
+    # One bundled write per store, never one entry per key; see README's
     # "One object, one write".
     assert "data" not in push["spec"]
     assert [entry["remoteKey"] for entry in push["spec"]["dataTo"]] == [

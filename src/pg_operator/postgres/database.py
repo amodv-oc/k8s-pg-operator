@@ -479,7 +479,7 @@ async def drop_schema(conn: AsyncConnection, name: str, *, cascade: bool) -> Non
 
 
 async def schema_is_empty(conn: AsyncConnection, name: str) -> bool:
-    """Whether a schema holds no relations — used to keep RESTRICT drops safe."""
+    """Whether a schema holds no relations, to keep RESTRICT drops safe."""
     count = await fetch_scalar(
         conn, sql.SQL("SELECT count(*) FROM pg_class c JOIN pg_namespace n "
                       "ON n.oid = c.relnamespace WHERE n.nspname = %s"), (name,)
