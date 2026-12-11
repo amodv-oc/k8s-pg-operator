@@ -390,3 +390,33 @@ def test_any_of_is_only_the_structural_int_or_string_form(
     for path, node in _schemas_with_any_of(load(filename)):
         assert node["anyOf"] == [{"type": "integer"}, {"type": "string"}], path
         assert node.get("x-kubernetes-int-or-string") is True, path
+
+
+def test_adoption_dependent_database_fields_have_no_crd_default() -> None:
+    # The operator must tell "unset" from an explicit value: unset resolves
+    # differently for a created and an adopted database (DatabaseSpec.policy).
+    # An API-server default would make every field look explicit.
+    spec = crd_spec_properties(load("postgresdbs.yaml"))
+    for field in ("encoding", "connectionLimit", "revokePublicConnect", "revokePublicSchemaCreate"):
+        assert "default" not in spec[field], field
+        assert DatabaseSpec.model_fields[
+            {"connectionLimit": "connection_limit", "revokePublicConnect": "revoke_public_connect",
+             "revokePublicSchemaCreate": "revoke_public_schema_create"}.get(field, field)
+        ].default is None
+
+
+def test_database_reports_adoption_in_status_and_printer_columns() -> None:
+    version = load("postgresdbs.yaml")["spec"]["versions"][0]
+    columns = {c["name"]: c for c in version["additionalPrinterColumns"]}
+    assert columns["Adopted"] == {"name": "Adopted", "type": "boolean", "jsonPath": ".status.adopted"}
+    status = version["schema"]["openAPIV3Schema"]["properties"]["status"]["properties"]
+    assert status["adopted"]["type"] == "boolean"
+    for key in (
+        "createdDatabases",
+        "adoptedSchemas",
+        "adoptedExtensions",
+        "managedParameters",
+        "unmanageableOwners",
+    ):
+        assert status[key]["type"] == "array", key
+    assert set(status["ungrantedObjects"]["properties"]) == {"count", "sample"}

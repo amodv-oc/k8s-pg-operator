@@ -1,5 +1,5 @@
-import { Alert, Anchor, Code, Grid, List, Stack, Table, Text } from '@mantine/core'
-import { IconSettingsExclamation } from '@tabler/icons-react'
+import { Alert, Anchor, Code, Grid, Group, List, Stack, Table, Text } from '@mantine/core'
+import { IconLockAccess, IconSettingsExclamation } from '@tabler/icons-react'
 import { Link, useParams } from 'react-router-dom'
 
 import { ConditionsTable } from '../components/ConditionsTable'
@@ -11,7 +11,7 @@ import { Page } from '../components/Page'
 import { PageHeader } from '../components/PageHeader'
 import { Panel } from '../components/Panel'
 import { PhaseBadge } from '../components/PhaseBadge'
-import { Pill } from '../components/Pill'
+import { AdoptedPill, Pill } from '../components/Pill'
 import { RelativeTime } from '../components/RelativeTime'
 import { ReplicationsTable } from '../components/ReplicationsTable'
 import { SchemaTable } from '../components/SchemaTable'
@@ -87,6 +87,50 @@ export function DatabaseDetail() {
           </Grid.Col>
         )}
 
+        {(db.ungranted_objects.count > 0 || db.unmanageable_owners.length > 0) && (
+          <Grid.Col span={12}>
+            <Alert
+              color="amber"
+              icon={<IconLockAccess size={18} />}
+              title="Objects the group roles cannot use"
+            >
+              <Text fz="xs" mb="xs">
+                A grant only takes effect when the managing role can act as the object&apos;s owner.
+                {db.unmanageable_owners.length > 0 && (
+                  <>
+                    {' '}It cannot act as{' '}
+                    {db.unmanageable_owners.map((owner, i) => (
+                      <span key={owner}>
+                        {i > 0 && ', '}
+                        <Code fz="xs">{owner}</Code>
+                      </span>
+                    ))}
+                    ; grant it membership of those roles, or move their objects to the owner group.
+                  </>
+                )}
+              </Text>
+              {db.ungranted_objects.count > 0 && (
+                <List fz="xs" spacing={2}>
+                  {db.ungranted_objects.sample.map((entry) => (
+                    <List.Item key={entry}>
+                      <Text fz="xs" ff="monospace" className="pgop-wrap">
+                        {entry}
+                      </Text>
+                    </List.Item>
+                  ))}
+                  {db.ungranted_objects.count > db.ungranted_objects.sample.length && (
+                    <List.Item>
+                      <Text fz="xs" c="dimmed">
+                        and {db.ungranted_objects.count - db.ungranted_objects.sample.length} more
+                      </Text>
+                    </List.Item>
+                  )}
+                </List>
+              )}
+            </Alert>
+          </Grid.Col>
+        )}
+
         <Grid.Col span={{ base: 12, md: 6 }}>
           <Panel title="Database" h="100%">
             <DetailGrid
@@ -103,13 +147,20 @@ export function DatabaseDetail() {
                 { label: 'Endpoint', value: db.endpoint && <Code fz="xs">{db.endpoint}</Code> },
                 { label: 'Database name', value: <Code fz="xs">{db.database_name}</Code> },
                 {
+                  label: 'Owner',
+                  value: db.database_owner && <Code fz="xs">{db.database_owner}</Code>,
+                },
+                {
                   label: 'Retention',
                   value: db.retention_policy && (
-                    <Pill
-                      tone={retentionTone(db.retention_policy)}
-                      variant="outline"
-                      label={db.retention_policy}
-                    />
+                    <Group gap={6}>
+                      <Pill
+                        tone={retentionTone(db.retention_policy)}
+                        variant="outline"
+                        label={db.retention_policy}
+                      />
+                      {db.adopted && <AdoptedPill adoptedAt={db.adopted_at} />}
+                    </Group>
                   ),
                 },
                 {

@@ -18,6 +18,17 @@ What the operator has previously created is recorded in
 ``status.managedSchemas`` / ``status.managedExtensions``. Orphan detection
 compares that record against the spec, so an object created by a DBA outside the
 operator is reported as unmanaged and never dropped, even under a DROP policy.
+
+A database that already exists when a resource first reconciles is *adopted*
+(``status.adopted``). It is converged additively, under the ``DatabasePolicy``
+the spec resolves to: group roles, grants and new objects are added, but its
+owner, its existing schemas' owners, PUBLIC's privileges and its existing
+settings are left as they are, the schemas and extensions it already had are
+recorded as adopted rather than managed, and it is never dropped. The decision
+is written to status before anything is created, so a pass that creates a
+database and then fails is never mistaken for an adoption on the next one, and
+every name the resource created is kept in ``status.createdDatabases``, so
+pointing it back at one of them does not adopt it either.
 """
 
 from __future__ import annotations
@@ -30,16 +41,26 @@ from psycopg import AsyncConnection, sql
 
 from .. import status as st
 from ..constants import DROP, PLURAL_DATABASE
-from ..errors import ConfigurationError, ReconcileFailure
-from ..models import DatabaseSpec, RetentionPolicy, effective_retention, parse_database_spec
+from ..errors import ConfigurationError, InsufficientPrivilege, ReconcileFailure
+from ..k8s.resources import patch_status
+from ..models import (
+    DatabasePolicy,
+    DatabaseSpec,
+    RetentionPolicy,
+    effective_retention,
+    parse_database_spec,
+)
 from ..postgres import database as db
 from ..postgres import roles as pgroles
 from ..postgres.privileges import (
     GrantOptions,
     GroupRoles,
+    UngrantedObjects,
     apply_default_privileges,
     apply_schema_privileges,
     observed_schema_grants,
+    schema_gap_owners,
+    ungranted_objects,
 )
 from ..postgres.sql import fetch_scalar
 from .context import ReconcileContext, ResolvedInstance
@@ -78,11 +99,33 @@ class DatabaseResult:
     observed: db.DatabaseObservation = field(default_factory=db.DatabaseObservation)
     schema_grants: dict[str, list[str]] = field(default_factory=dict)
     retention: RetentionPolicy = "RETAIN"
+    #: The database existed before this resource first reconciled.
+    adopted: bool = False
+    adopted_at: str | None = None
+    database_owner: str | None = None
+    #: Declared schemas/extensions that already existed: granted on, never dropped.
+    adopted_schemas: list[str] = field(default_factory=list)
+    adopted_extensions: list[str] = field(default_factory=list)
+    #: Database parameters the operator itself set.
+    managed_parameters: list[str] = field(default_factory=list)
+    #: Every database name this resource has created, this one included.
+    created_databases: list[str] = field(default_factory=list)
+    #: Owners of the adopted database or its objects the managing role cannot act as.
+    unmanageable_owners: list[str] = field(default_factory=list)
+    #: What the spec states that was left unapplied on an adopted database,
+    #: because only an owner the managing role cannot act as may change it.
+    owner_denied: list[str] = field(default_factory=list)
+    ungranted: UngrantedObjects = field(default_factory=UngrantedObjects)
+    #: What this pass created, for classifying managed against adopted.
+    created_schemas: set[str] = field(default_factory=set)
+    created_extensions: set[str] = field(default_factory=set)
 
     @property
     def message(self) -> str:
         if self.created:
             return f"created database {self.database}"
+        if self.adopted and not self.changes:
+            return f"adopted {self.database} in sync"
         if self.changes:
             return f"converged {self.database}: " + "; ".join(self.changes[:8])
         return f"{self.database} in sync"
@@ -102,64 +145,306 @@ async def reconcile_database(
         spec.instance_ref.name, for_namespace=namespace
     )
     database, roles = _derive_names(spec, name, instance.spec.role_prefix)
-    retention = effective_retention(spec.retention_policy, instance.spec.retention_policy)
 
-    result = DatabaseResult(database=database, roles=roles, retention=retention)
-    options = GrantOptions(
-        revoke_public_schema_create=spec.revoke_public_schema_create,
-        grant_execute_to_read_only=spec.grant_execute_to_read_only,
-        public_schema_locked_by_default=instance.server.public_schema_is_locked_down,
-    )
+    result = DatabaseResult(database=database, roles=roles)
+    per_grant = instance.server.supports_per_grant_options
 
     # -- phase 1: cluster-wide objects, on the maintenance connection --------
     creators: list[str] = []
     async with ctx.connect(instance) as conn:
+        current = str(await fetch_scalar(conn, sql.SQL("SELECT current_user")))
+        state = await db.get_database(conn, database)
+        adoption = _decide_adoption(existing_status, database, state)
+        if adoption.decided:
+            # Before CREATE DATABASE, and before anything else can fail: a pass
+            # that created the database and then failed would otherwise leave
+            # the next pass looking at an existing database with no record.
+            await _record_adoption(ctx, namespace, name, database, adoption)
+            # What status says the operator manages describes the database it
+            # named until now, and must not be read as a record of this one.
+            existing_status = {
+                key: value
+                for key, value in existing_status.items()
+                if key not in _PER_DATABASE_RECORDS
+            }
+        policy = spec.policy(
+            adopted=adoption.adopted, instance_retention=instance.spec.retention_policy
+        )
+        result.adopted = adoption.adopted
+        result.adopted_at = adoption.adopted_at
+        result.created_databases = adoption.created
+        result.retention = policy.retention
+
         await _ensure_group_roles(
             conn,
             roles,
             result,
-            per_grant_options=instance.server.supports_per_grant_options,
+            per_grant_options=per_grant,
+            alter_existing=policy.alter_existing_group_roles,
         )
-        await _ensure_database(conn, spec, database, roles, result)
-        await _apply_database_privileges(conn, spec, database, roles)
-        await _apply_database_attributes(conn, spec, database, result)
-        if not spec.set_role_for_owners:
-            creators = await _owner_creators(
+        handled_owners: set[str] = set()
+        database_owner_usable = True
+        if policy.adopted and state is not None:
+            # First, so that whatever the spec does state explicitly - a
+            # connection limit, a parameter, a comment, revoking PUBLIC - runs
+            # with the owner's rights, as ALTER DATABASE requires.
+            usable = await _take_owner_memberships(
                 conn,
-                roles,
+                {state.owner} - {current, *roles.all},
                 result,
-                per_grant_options=instance.server.supports_per_grant_options,
+                per_grant_options=per_grant,
+            )
+            handled_owners = {state.owner}
+            database_owner_usable = state.owner not in result.unmanageable_owners
+            creators.extend(sorted(usable))
+        await _ensure_database(
+            conn, spec, policy, database, roles, result, state,
+            owner_usable=database_owner_usable,
+        )
+        await _apply_database_privileges(
+            conn, policy, database, roles, result, owner_usable=database_owner_usable
+        )
+        await _apply_database_attributes(
+            conn, spec, policy, database, result, existing_status,
+            owner_usable=database_owner_usable,
+        )
+        if not spec.set_role_for_owners:
+            creators.extend(
+                await _owner_creators(conn, roles, result, per_grant_options=per_grant)
             )
 
     # -- phase 2: in-database objects ---------------------------------------
     desired_schemas = spec.resolve_schemas()
+    schema_names = [s.name for s in desired_schemas]
+    options = GrantOptions(
+        revoke_public_schema_create=policy.revoke_public_schema_create,
+        grant_execute_to_read_only=spec.grant_execute_to_read_only,
+        public_schema_locked_by_default=instance.server.public_schema_is_locked_down,
+        tolerate_denied_schema_grants=policy.adopted,
+    )
     async with ctx.connect(instance, database) as conn:
-        await _ensure_schemas(conn, desired_schemas, roles, options, result, creators)
+        if policy.adopted:
+            # Grants on an object only take effect when the grantor can act as
+            # its owner; otherwise PostgreSQL warns and grants nothing. Take
+            # membership of every owner first, as teardown and _owner_creators
+            # do - it changes nothing about the owners themselves.
+            owners = await db.object_owners(conn, schema_names)
+            usable = await _take_owner_memberships(
+                conn,
+                owners - {current, *roles.all, *handled_owners},
+                result,
+                per_grant_options=per_grant,
+            )
+            # Default privileges are keyed on the creating role, so objects the
+            # existing owners go on creating reach the RW and RO groups too.
+            creators.extend(sorted(usable))
+            if current in owners:
+                creators.append(current)
+        await _ensure_schemas(
+            conn,
+            desired_schemas,
+            roles,
+            options,
+            result,
+            _unique(creators),
+            reassign=policy.reassign_ownership,
+        )
         await _ensure_extensions(conn, spec, result)
         await _handle_orphans(
-            conn, spec, desired_schemas, existing_status, retention, result
+            conn, spec, desired_schemas, existing_status, policy.retention, result
         )
         result.observed = await db.observe(conn, database)
         result.schema_grants = await observed_schema_grants(conn, roles)
+        result.ungranted = await ungranted_objects(conn, schema_names, roles)
+        if result.unmanageable_owners:
+            # An owner the managing role cannot act as only matters where
+            # something is actually missing: the CREATE grant on the database,
+            # a schema's privileges, or a table's. Otherwise - public before
+            # PostgreSQL 15, which PUBLIC already opens up - it is no news.
+            missing = set(result.ungranted.owners) | await schema_gap_owners(
+                conn, schema_names, roles
+            )
+            if not database_owner_usable and result.database_owner:
+                missing.add(result.database_owner)
+            result.unmanageable_owners = sorted(
+                set(result.unmanageable_owners) & missing
+            )
 
-    # A retained orphan stays on the record. The operator created it and has
-    # only been told not to drop it, so forgetting it would reclassify it as
-    # someone else's object on the very next pass: the Drifted condition would
-    # clear itself, and switching retentionPolicy to DROP later would no longer
-    # remove it. Orphans that were actually dropped are absent from this list,
-    # because DROP returns before populating it.
-    result.managed_schemas = sorted(
-        {s.name for s in desired_schemas} | set(result.orphaned_schemas)
+    _classify(result, spec, policy, desired_schemas, existing_status)
+    return result, instance
+
+
+#: Status fields that describe one database. A resource pointed at another
+#: database starts again without them.
+_PER_DATABASE_RECORDS = ("managedSchemas", "managedExtensions", "managedParameters")
+
+
+@dataclass(frozen=True, slots=True)
+class Adoption:
+    """Whether a resource's database is adopted, and what it has created."""
+
+    adopted: bool
+    adopted_at: str | None
+    #: Every database name this resource has created, in the order it did.
+    created: list[str]
+    #: Decided on this pass: status does not name this database yet.
+    decided: bool
+
+
+def _decide_adoption(
+    existing_status: dict[str, Any], database: str, state: db.DatabaseState | None
+) -> Adoption:
+    """Whether ``database`` is adopted, since when, and whether that was decided now.
+
+    Status is the record: once it names this database, its answer stands - a
+    resource reconciled before adoption existed has none, and stays a created
+    database. A database name status does not name (the first pass, a changed
+    ``databaseName``, a resource re-created after a RETAIN delete) is adopted
+    exactly when the database is already there - unless this resource created
+    it under that name earlier, which ``status.createdDatabases`` remembers
+    across a change of ``databaseName`` and back.
+    """
+    recorded = existing_status.get("databaseName")
+    adopted_at = existing_status.get("adoptedAt")
+    recorded_adopted = bool(existing_status.get("adopted") or adopted_at)
+    created = [str(n) for n in existing_status.get("createdDatabases") or []]
+    if recorded and not recorded_adopted and recorded not in created:
+        # Recorded before createdDatabases existed.
+        created.append(str(recorded))
+
+    if recorded == database and recorded_adopted:
+        return Adoption(True, str(adopted_at) if adopted_at else None, created, False)
+    if database in created:
+        return Adoption(False, None, created, decided=recorded != database)
+    if state is None:
+        return Adoption(False, None, [*created, database], decided=True)
+    return Adoption(True, st.now(), created, decided=True)
+
+
+async def _record_adoption(
+    ctx: ReconcileContext,
+    namespace: str,
+    name: str,
+    database: str,
+    adoption: Adoption,
+) -> None:
+    """Write the adoption decision to status ahead of the rest of the pass.
+
+    ``adoptedAt`` is what the decision is read back from; ``None`` removes one
+    left by a previous database name. ``adopted`` is removed with it, and is
+    published again with the pass's full status, so that it never outlives the
+    database it was true of and the Adopted event is held until a pass
+    succeeds. The managed records go for the same reason: they list what the
+    operator made in the database status named until now.
+    """
+    await patch_status(
+        ctx.k8s,
+        PLURAL_DATABASE,
+        name,
+        {
+            "databaseName": database,
+            "adopted": None,
+            "adoptedAt": adoption.adopted_at,
+            "createdDatabases": adoption.created,
+            **dict.fromkeys(_PER_DATABASE_RECORDS),
+        },
+        namespace,
     )
+
+
+async def _take_owner_memberships(
+    conn: AsyncConnection,
+    owners: set[str],
+    result: DatabaseResult,
+    *,
+    per_grant_options: bool,
+) -> set[str]:
+    """Let the managing role act as each owner; return the ones it now can.
+
+    Uses the same membership the operator already takes of the roles it
+    creates. An owner it holds no ADMIN OPTION on (a superuser, or a role some
+    other role created) is recorded in ``unmanageable_owners``: grants on that
+    owner's objects cannot be made, which ``status.ungrantedObjects`` then shows.
+    """
+    usable: set[str] = set()
+    for owner in sorted(owners):
+        try:
+            await pgroles.ensure_self_membership(
+                conn, owner, per_grant_options=per_grant_options
+            )
+        except ReconcileFailure as exc:
+            log.warning("cannot act as owner %s of adopted objects: %s", owner, exc)
+            result.unmanageable_owners.append(owner)
+            continue
+        # Before PostgreSQL 16 membership is not enough when the managing role
+        # is NOINHERIT; ensure_self_membership only logs that case.
+        if not await fetch_scalar(
+            conn, sql.SQL("SELECT pg_has_role(current_user, %s, 'USAGE')"), (owner,)
+        ):
+            result.unmanageable_owners.append(owner)
+            continue
+        usable.add(owner)
+    return usable
+
+
+def _unique(items: list[str]) -> list[str]:
+    return list(dict.fromkeys(items))
+
+
+def _classify(
+    result: DatabaseResult,
+    spec: DatabaseSpec,
+    policy: DatabasePolicy,
+    desired_schemas: list[Any],
+    existing_status: dict[str, Any],
+) -> None:
+    """Sort declared schemas and extensions into managed and adopted.
+
+    Managed objects are the operator's: orphan handling may drop them. On an
+    adopted database only what it created itself is managed - in this pass or
+    an earlier one - and every declared object that was already there is
+    adopted, which nothing ever drops.
+
+    A retained orphan stays on the managed record. The operator created it and
+    has only been told not to drop it, so forgetting it would reclassify it as
+    someone else's object on the very next pass: the Drifted condition would
+    clear itself, and switching retentionPolicy to DROP later would no longer
+    remove it. Orphans that were actually dropped are absent from this list,
+    because DROP returns before populating it.
+    """
+    desired_schema_names = {s.name for s in desired_schemas}
+    desired_extension_names = {e.name for e in spec.extensions}
+    if policy.adopted:
+        previous_schemas = set(existing_status.get("managedSchemas") or [])
+        previous_extensions = set(existing_status.get("managedExtensions") or [])
+        managed_schemas = {
+            n for n in desired_schema_names
+            if n in result.created_schemas or n in previous_schemas
+        }
+        managed_extensions = {
+            n for n in desired_extension_names
+            if n in result.created_extensions or n in previous_extensions
+        }
+        installed = result.observed.extension_names
+        result.adopted_schemas = sorted(desired_schema_names - managed_schemas)
+        # An extension declared but unavailable is neither: it does not exist.
+        result.adopted_extensions = sorted(
+            (desired_extension_names - managed_extensions) & installed
+        )
+    else:
+        managed_schemas = desired_schema_names
+        managed_extensions = desired_extension_names
+
+    result.managed_schemas = sorted(managed_schemas | set(result.orphaned_schemas))
     result.managed_extensions = sorted(
-        {e.name for e in spec.extensions} | set(result.orphaned_extensions)
+        managed_extensions | set(result.orphaned_extensions)
     )
     result.unmanaged_schemas = sorted(
         result.observed.schema_names
         - set(result.managed_schemas)
+        - set(result.adopted_schemas)
         - set(result.orphaned_schemas)
     )
-    return result, instance
 
 
 def _parse_spec(obj: dict[str, Any]) -> DatabaseSpec:
@@ -235,9 +520,10 @@ async def _ensure_group_roles(
     result: DatabaseResult,
     *,
     per_grant_options: bool,
+    alter_existing: bool = True,
 ) -> None:
     for role in roles.all:
-        if await pgroles.ensure_group_role(conn, role):
+        if await pgroles.ensure_group_role(conn, role, alter_existing=alter_existing):
             result.changes.append(f"created group role {role}")
     # The managing role must be able to both name the owner group as an owner
     # and act as it. On PostgreSQL 16+ creating the role grants neither.
@@ -249,31 +535,40 @@ async def _ensure_group_roles(
 async def _ensure_database(
     conn: AsyncConnection,
     spec: DatabaseSpec,
+    policy: DatabasePolicy,
     database: str,
     roles: GroupRoles,
     result: DatabaseResult,
+    state: db.DatabaseState | None,
+    *,
+    owner_usable: bool = True,
 ) -> None:
-    state = await db.get_database(conn, database)
     if state is None:
         await db.create_database(
             conn,
             database,
             owner=roles.owner,
-            encoding=spec.encoding,
+            encoding=policy.encoding or "UTF8",
             template=spec.template,
             lc_collate=spec.lc_collate,
             lc_ctype=spec.lc_ctype,
-            connection_limit=spec.connection_limit,
+            connection_limit=-1 if policy.connection_limit is None else policy.connection_limit,
         )
         result.created = True
+        result.database_owner = roles.owner
         result.changes.append(f"created database {database}")
         return
 
+    result.database_owner = state.owner
+
     # Encoding and locale are fixed at CREATE DATABASE time; PostgreSQL has no
     # ALTER for them. Report the divergence rather than pretending to converge.
-    if _normalise_encoding(state.encoding) != _normalise_encoding(spec.encoding):
+    # An adopted database is only held to what its spec states explicitly.
+    if policy.encoding and _normalise_encoding(state.encoding) != _normalise_encoding(
+        policy.encoding
+    ):
         result.immutable_drift.append(
-            f"encoding is {state.encoding}, spec requests {spec.encoding} "
+            f"encoding is {state.encoding}, spec requests {policy.encoding} "
             "(fixed at creation; requires a dump and reload to change)"
         )
     if spec.lc_collate and state.collate and state.collate != spec.lc_collate:
@@ -287,22 +582,47 @@ async def _ensure_database(
             "(fixed at creation)"
         )
 
-    if state.owner != roles.owner:
+    # An adopted database keeps its owner: whoever owns it now may rely on
+    # what owning confers, and it is not the operator's to take away.
+    if policy.reassign_ownership and state.owner != roles.owner:
         await db.set_database_owner(conn, database, roles.owner)
+        result.database_owner = roles.owner
         result.changes.append(f"reassigned database owner to {roles.owner}")
-    if state.connection_limit != spec.connection_limit:
-        await db.set_database_connection_limit(conn, database, spec.connection_limit)
-        result.changes.append(f"set connection limit to {spec.connection_limit}")
+    if (
+        policy.connection_limit is not None
+        and state.connection_limit != policy.connection_limit
+    ):
+        if owner_usable:
+            await db.set_database_connection_limit(conn, database, policy.connection_limit)
+            result.changes.append(f"set connection limit to {policy.connection_limit}")
+        else:
+            # ALTER DATABASE is the owner's alone. Reported with the owner the
+            # managing role cannot act as, rather than failing the whole pass.
+            result.owner_denied.append(f"connectionLimit {policy.connection_limit}")
 
 
 async def _apply_database_privileges(
     conn: AsyncConnection,
-    spec: DatabaseSpec,
+    policy: DatabasePolicy,
     database: str,
     roles: GroupRoles,
+    result: DatabaseResult,
+    *,
+    owner_usable: bool = True,
 ) -> None:
-    if spec.revoke_public_connect:
-        await db.revoke_public_database_privileges(conn, database)
+    if policy.revoke_public_connect:
+        if owner_usable:
+            await db.revoke_public_database_privileges(conn, database)
+        else:
+            # Without the owner's rights the REVOKE warns and revokes nothing,
+            # or is refused outright.
+            result.owner_denied.append("revokePublicConnect")
+    if policy.adopted and owner_usable:
+        # The owner group does not own an adopted database; CREATE is the part
+        # of owning it that the group's members, and replication's publication
+        # and subscription, need. Skipped when the managing role cannot act as
+        # the owner, where the grant would only warn.
+        await db.grant_database_create(conn, database, roles.owner)
     # TEMPORARY lets owner and read-write roles create temp tables, which
     # migrations and bulk loads rely on; read-only deliberately cannot.
     await db.grant_database_connect(
@@ -312,14 +632,41 @@ async def _apply_database_privileges(
 
 
 async def _apply_database_attributes(
-    conn: AsyncConnection, spec: DatabaseSpec, database: str, result: DatabaseResult
+    conn: AsyncConnection,
+    spec: DatabaseSpec,
+    policy: DatabasePolicy,
+    database: str,
+    result: DatabaseResult,
+    existing_status: dict[str, Any],
+    *,
+    owner_usable: bool = True,
 ) -> None:
+    previous = {str(k) for k in (existing_status.get("managedParameters") or [])}
     observed = await db.get_database_parameters(conn, database)
-    outcome = await db.apply_database_parameters(conn, database, spec.parameters, observed)
+    outcome = await db.apply_database_parameters(
+        conn,
+        database,
+        spec.parameters,
+        observed,
+        resettable=None if policy.reset_undeclared_parameters else previous,
+    )
     result.changes.extend(outcome.changes)
     result.denied_parameters.extend(outcome.denied)
+    if policy.adopted:
+        # Only what the operator set is its to reset later. A declared setting
+        # that already had the declared value was there first, and stays when
+        # it is taken out of the spec. A refused reset is kept, to retry.
+        desired = set(spec.parameters)
+        result.managed_parameters = sorted(
+            (previous & desired) | set(outcome.set_keys) | set(outcome.unreset_keys)
+        )
+    else:
+        result.managed_parameters = sorted(spec.parameters)
     if spec.comment is not None:
-        await db.comment_on_database(conn, database, spec.comment)
+        if owner_usable:
+            await db.comment_on_database(conn, database, spec.comment)
+        else:
+            result.owner_denied.append("comment")
 
 
 # ---------------------------------------------------------------------------
@@ -334,10 +681,13 @@ async def _ensure_schemas(
     options: GrantOptions,
     result: DatabaseResult,
     creators: list[str] | None = None,
+    *,
+    reassign: bool = True,
 ) -> None:
     for schema in desired:
-        outcome = await db.ensure_schema(conn, schema.name, roles.owner)
+        outcome = await db.ensure_schema(conn, schema.name, roles.owner, reassign=reassign)
         if outcome is db.SchemaOutcome.CREATED:
+            result.created_schemas.add(schema.name)
             result.changes.append(f"created schema {schema.name}")
         elif outcome is db.SchemaOutcome.OWNER_CHANGED:
             result.changes.append(f"reassigned schema {schema.name} to {roles.owner}")
@@ -345,7 +695,15 @@ async def _ensure_schemas(
             result.unowned_schemas.append(schema.name)
 
         if schema.comment is not None and outcome is not db.SchemaOutcome.OWNER_DENIED:
-            await db.comment_on_schema(conn, schema.name, schema.comment)
+            try:
+                await db.comment_on_schema(conn, schema.name, schema.comment)
+            except InsufficientPrivilege as exc:
+                # An adopted schema keeps its owner, and only its owner may
+                # comment on it.
+                if not options.tolerate_denied_schema_grants:
+                    raise
+                log.warning("cannot comment on schema %s: %s", schema.name, exc)
+                result.owner_denied.append(f"comment on schema {schema.name}")
 
         # Re-applied every pass: this is what makes a newly added schema
         # immediately usable by every existing member of the RW and RO groups.
@@ -383,6 +741,7 @@ async def _ensure_extensions(
                 version=wanted.version,
                 cascade=wanted.cascade,
             )
+            result.created_extensions.add(wanted.name)
             result.changes.append(f"created extension {wanted.name}")
         elif wanted.version and current.version != wanted.version:
             await db.update_extension(conn, wanted.name, wanted.version)
@@ -454,11 +813,16 @@ async def teardown_database(ctx: ReconcileContext, obj: dict[str, Any]) -> str:
 
     RETAIN leaves the database and its group roles in place. DROP terminates
     sessions, drops the database, and then drops the three group roles.
+
+    An adopted database is always retained, and so is one status has no record
+    of: a resource deleted before its first pass decided anything may point at
+    a database that existed long before it.
     """
     meta = obj.get("metadata") or {}
     namespace = str(meta.get("namespace"))
     name = str(meta.get("name"))
     spec = _parse_spec(obj)
+    status = obj.get("status") or {}
 
     # Decide the policy from the specs alone. A RETAIN teardown touches nothing
     # on the server, so it must complete even while the server is unreachable
@@ -468,6 +832,27 @@ async def teardown_database(ctx: ReconcileContext, obj: dict[str, Any]) -> str:
     )
     database, roles = _derive_names(spec, name, instance_spec.role_prefix)
     retention = effective_retention(spec.retention_policy, instance_spec.retention_policy)
+
+    if retention == DROP and (status.get("adopted") or status.get("adoptedAt")):
+        log.info(
+            "database %s was adopted: retaining it and roles %s regardless of "
+            "retentionPolicy DROP",
+            database,
+            ", ".join(roles.all),
+        )
+        return (
+            f"database {database} was adopted; retained it and group roles "
+            f"{', '.join(roles.all)} regardless of retentionPolicy"
+        )
+    if retention == DROP and status.get("databaseName") != database:
+        log.info(
+            "no record that this resource created database %s; retaining it",
+            database,
+        )
+        return (
+            f"retained database {database}: this resource never recorded "
+            "creating it, so it may predate the resource"
+        )
 
     if retention != DROP:
         log.info(
@@ -642,6 +1027,36 @@ def build_status(
         divergence.append(("ImmutableFieldDrift", result.immutable_drift))
     if result.denied_parameters:
         divergence.append(("ParameterDenied", result.denied_parameters))
+    if result.unmanageable_owners or result.owner_denied:
+        not_manageable: list[str] = []
+        if result.unmanageable_owners:
+            not_manageable.append(
+                "the managing role cannot act as "
+                + ", ".join(result.unmanageable_owners)
+                + ", owner(s) of this adopted database or of objects in its "
+                "declared schemas, so grants on what they own cannot be made; "
+                "grant the managing role membership of them (on RDS, roles "
+                "the master user created already allow it)"
+            )
+        if result.owner_denied:
+            not_manageable.append(
+                "left unapplied, because only an owner the managing role cannot "
+                "act as may change it: " + ", ".join(result.owner_denied)
+            )
+        divergence.append(("OwnerNotManageable", not_manageable))
+    if result.ungranted.count:
+        divergence.append(
+            (
+                "ObjectsNotGranted",
+                [
+                    f"{result.ungranted.count} object(s) in declared schemas are not "
+                    f"usable by {result.roles.read_write} and/or "
+                    f"{result.roles.read_only}: "
+                    + ", ".join(result.ungranted.sample)
+                    + (" and more" if result.ungranted.count > len(result.ungranted.sample) else "")
+                ],
+            )
+        )
     if result.unmanageable_creators:
         divergence.append(
             (
@@ -696,6 +1111,11 @@ def build_status(
         "endpoint": instance.display,
         "databaseName": result.database,
         "retentionPolicy": result.retention,
+        "adopted": result.adopted,
+        # None removes a stale value left by an earlier database name.
+        "adoptedAt": result.adopted_at,
+        "createdDatabases": result.created_databases,
+        "databaseOwner": result.database_owner,
         "roles": {
             "owner": result.roles.owner,
             "readWrite": result.roles.read_write,
@@ -712,6 +1132,14 @@ def build_status(
         ],
         "orphanedSchemas": result.orphaned_schemas,
         "orphanedExtensions": result.orphaned_extensions,
+        "adoptedSchemas": result.adopted_schemas,
+        "adoptedExtensions": result.adopted_extensions,
+        "managedParameters": result.managed_parameters,
+        "unmanageableOwners": result.unmanageable_owners,
+        "ungrantedObjects": {
+            "count": result.ungranted.count,
+            "sample": list(result.ungranted.sample),
+        },
         "unmanagedSchemas": result.unmanaged_schemas,
         "unownedSchemas": result.unowned_schemas,
         "deniedParameters": result.denied_parameters,

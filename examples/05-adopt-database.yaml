@@ -1,0 +1,33 @@
+# Adopting a database that already exists - one an application created for
+# itself before the operator was installed.
+#
+# Nothing marks this as an adoption: the operator sees on its first pass that
+# the database is already there, records status.adopted: true (ADOPTED in
+# `kubectl get postgresdb`), and from then on converges it additively:
+#
+#   - the database and its existing schemas keep their owner; legacy_orders_owner
+#     is granted CREATE on the database instead
+#   - PUBLIC keeps CONNECT and CREATE unless revokePublicConnect /
+#     revokePublicSchemaCreate are set to true here
+#   - settings already on the database are never RESET
+#   - legacy_orders_rw / _ro are granted on the existing tables, and default
+#     privileges make tables the application creates later visible to them
+#   - it is never dropped, whatever retentionPolicy says
+#
+# Existing logins keep working exactly as before. New ones are PostgresUsers.
+apiVersion: postgres.ourcommunity.com.au/v1alpha1
+kind: PostgresDB
+metadata:
+  name: legacy-orders
+  namespace: team-a
+spec:
+  instanceRef:
+    name: prod-rds
+
+  # Name the existing database explicitly: a typo here would create a new one.
+  databaseName: legacy_orders
+
+  # The application's own schema. It is granted on but keeps its owner, and it
+  # is recorded in status.adoptedSchemas, never managedSchemas.
+  schemas:
+    - name: app

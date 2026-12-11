@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 from psycopg import AsyncConnection, sql
 
-from ..errors import ObjectMissing, ReconcileFailure
+from ..errors import ConfigurationError, ObjectMissing, ReconcileFailure
 from .settings import parse_setconfig
 from .sql import (
     execute,
@@ -77,13 +77,27 @@ async def role_exists(conn: AsyncConnection, name: str) -> bool:
     return await get_role(conn, name) is not None
 
 
-async def ensure_group_role(conn: AsyncConnection, name: str) -> bool:
+async def ensure_group_role(
+    conn: AsyncConnection, name: str, *, alter_existing: bool = True
+) -> bool:
     """Create a NOLOGIN, INHERIT group role if absent. Returns True if created.
 
     INHERIT matters: members must pick up the group's privileges automatically,
     without an explicit ``SET ROLE``.
+
+    With ``alter_existing`` false - an adopted database - a role that already
+    exists is used as it is. One that can log in is somebody's user, and turning
+    it into a group would lock them out, so that is refused instead.
     """
     existing = await get_role(conn, name)
+    if existing is not None and not alter_existing:
+        if existing.can_login:
+            raise ConfigurationError(
+                f"role {name} already exists and can log in, so it cannot serve as "
+                "a group role of this adopted database without locking its user "
+                "out; set spec.roles to names that are free"
+            )
+        return False
     if existing is not None:
         # Only correct what drifted; restating an attribute can be refused
         # outright when the managing role does not hold it (see

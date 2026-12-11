@@ -84,6 +84,13 @@ class GroupRoleSummary(BaseModel):
     read_only: str | None = None
 
 
+class UngrantedObjectsSummary(BaseModel):
+    """Objects the RW/RO groups still cannot use; ``sample`` holds at most 20."""
+
+    count: int = 0
+    sample: list[str] = Field(default_factory=list)
+
+
 class DatabaseSummary(BaseModel):
     name: str
     namespace: str
@@ -105,6 +112,15 @@ class DatabaseSummary(BaseModel):
     #: Parameters the managing role was refused, e.g. a superuser-only GUC.
     #: Reported rather than raised: the rest of the database still converges.
     denied_parameters: list[str] = Field(default_factory=list)
+    #: The database existed before the resource first reconciled; it is
+    #: converged additively and never dropped.
+    adopted: bool = False
+    adopted_at: str | None = None
+    database_owner: str | None = None
+    adopted_schemas: list[str] = Field(default_factory=list)
+    adopted_extensions: list[str] = Field(default_factory=list)
+    unmanageable_owners: list[str] = Field(default_factory=list)
+    ungranted_objects: UngrantedObjectsSummary = Field(default_factory=UngrantedObjectsSummary)
     paused: bool = False
     last_reconciled_at: str | None = None
     observed_generation: int | None = None

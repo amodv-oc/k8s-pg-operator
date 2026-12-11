@@ -39,3 +39,19 @@ export function Pill({ tone = 'Unknown', label, message, variant = 'light', styl
     pill
   )
 }
+
+/**
+ * Marks a database that already existed when its PostgresDB first reconciled.
+ * Shown beside retention because it overrides it: an adopted database is
+ * always retained.
+ */
+export function AdoptedPill({ adoptedAt }) {
+  return (
+    <Pill
+      tone="Paused"
+      variant="outline"
+      label="adopted"
+      message={`Already existed${adoptedAt ? ` (adopted ${adoptedAt})` : ''}: converged additively - its owner, PUBLIC's privileges and existing settings are kept - and never dropped, whatever retentionPolicy says.`}
+    />
+  )
+}
