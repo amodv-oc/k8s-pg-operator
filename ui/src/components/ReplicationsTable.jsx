@@ -1,16 +1,17 @@
 import { Anchor, Group, Table, Text } from '@mantine/core'
-import { IconArrowRight } from '@tabler/icons-react'
+import { ArrowRightIcon } from '@phosphor-icons/react'
 import { Link } from 'react-router-dom'
 
 import { PhaseBadge } from './PhaseBadge'
 import { RelativeTime } from './RelativeTime'
 import { StatePill } from './StatePill'
+import { EMPTY } from '../lib/format'
 
 function End({ end }) {
   if (!end?.display) {
     return (
       <Text fz="xs" ff="monospace" c="dimmed">
-        {end?.postgres_db ?? '—'}
+        {end?.postgres_db ?? EMPTY}
       </Text>
     )
   }
@@ -28,8 +29,8 @@ function End({ end }) {
  */
 export function ReplicationsTable({ rows, showNamespace = true }) {
   return (
-    <Table.ScrollContainer minWidth={980} type="native">
-      <Table fz="sm">
+    <Table.ScrollContainer minWidth={1120} type="native">
+      <Table>
         <Table.Thead>
           <Table.Tr>
             <Table.Th>Name</Table.Th>
@@ -51,6 +52,7 @@ export function ReplicationsTable({ rows, showNamespace = true }) {
                   component={Link}
                   to={`/replications/${replication.namespace}/${replication.name}`}
                   fw={600}
+                  className="pgop-nowrap"
                 >
                   {replication.name}
                 </Anchor>
@@ -71,15 +73,15 @@ export function ReplicationsTable({ rows, showNamespace = true }) {
               <Table.Td>
                 <Group gap={6} wrap="nowrap">
                   <End end={replication.source} />
-                  <IconArrowRight size={13} aria-label="to" style={{ flex: 'none', opacity: 0.6 }} />
+                  <ArrowRightIcon size={13} aria-label="to" color="var(--text-secondary)" style={{ flex: 'none' }} />
                   <End end={replication.target} />
                 </Group>
               </Table.Td>
               <Table.Td className="pgop-numeric">
                 {replication.tables.ready}/{replication.tables.subscribed}
               </Table.Td>
-              <Table.Td className="pgop-numeric">{replication.health?.lag ?? '—'}</Table.Td>
-              <Table.Td className="pgop-numeric">{replication.health?.retained_wal ?? '—'}</Table.Td>
+              <Table.Td className="pgop-numeric">{replication.health?.lag ?? EMPTY}</Table.Td>
+              <Table.Td className="pgop-numeric">{replication.health?.retained_wal ?? EMPTY}</Table.Td>
               <Table.Td>
                 <RelativeTime value={replication.health?.observed_at} fz="sm" c="dimmed" />
               </Table.Td>

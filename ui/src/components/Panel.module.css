@@ -1,0 +1,40 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+/* A bleed panel's table runs to the edges, so the header carries the padding
+   the panel gave up, and the table's header strip starts right under it. */
+.header:where([data-bleed]) {
+  margin: 0;
+  padding: 16px 20px;
+}
+
+.heading {
+  min-width: 0;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--weight-semibold) var(--text-3) / 1.3 var(--font-sans);
+  color: var(--text-heading);
+}
+
+.description {
+  max-width: 80ch;
+  margin-top: 2px;
+  font: var(--type-micro);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* A table that bleeds still ends on the panel's rounded corner. */
+.root:where([data-bleed]) {
+  overflow: hidden;
+}

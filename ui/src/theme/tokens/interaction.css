@@ -1,0 +1,32 @@
+/* Copied from Runway (resources/css/tokens/interaction.css), which holds the
+   SmartyGrants DevOps design system's values. Change them there first. */
+/* Hover steps. colors.css holds rest states only, so these are derived here
+   with color-mix() from the tokens they belong to.
+
+   Each one mixes towards a token that itself flips with the theme, so most of
+   them need no dark counterpart: a tint stepped towards its own accent ink
+   darkens on paper and lightens on the dark canvas. The one that does need its
+   own dark value, the filled CTA, is overridden in dark.css. */
+:root {
+  /* A filled CTA presses slightly darker. */
+  --cta-fill-hover: color-mix(in srgb, var(--cta-fill), black 12%);
+
+  /* An outlined CTA gains a faint wash of its own ink. */
+  --cta-outline-hover: color-mix(in srgb, var(--cta-outline) 8%, transparent);
+
+  /* Selection tints step towards the accent text they carry. */
+  --surface-selected-hover: color-mix(
+    in srgb,
+    var(--surface-selected),
+    var(--text-accent) 10%
+  );
+  --surface-danger-tint-hover: color-mix(
+    in srgb,
+    var(--surface-danger-tint),
+    var(--text-danger) 10%
+  );
+
+  /* A quiet control on a card. Already a token; aliased so every hover in
+     the theme reads from this file. */
+  --surface-default-hover: var(--surface-quiet);
+}

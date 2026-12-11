@@ -1,0 +1,67 @@
+/* A row of link pills in a trough. When the pills do not fit, the trough
+   scrolls sideways inside itself, so the page never does. */
+
+.root {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.trough {
+  position: relative; /* offsetLeft of a pill is measured from here */
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 2px;
+  background: var(--surface-inset);
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.trough::-webkit-scrollbar {
+  display: none;
+}
+
+.pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: var(--radius-control);
+  font: var(--weight-regular) var(--text-2) / 1.5 var(--font-sans);
+  letter-spacing: var(--tracking-normal);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  transition: var(--transition-button);
+}
+
+.pill[data-active] {
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-segment);
+  color: var(--text-accent);
+  font-weight: var(--weight-semibold);
+}
+
+@media (hover: hover) {
+  .pill:not([data-active]):hover {
+    color: var(--text-body);
+  }
+}
+
+/* The trough clips anything outside it, so the ring is drawn inside the pill. */
+.trough .pill:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Fingers are not cursors. */
+@media (pointer: coarse) {
+  .pill {
+    padding-block: 9px;
+  }
+}

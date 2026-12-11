@@ -1,0 +1,15 @@
+/* The page column: gutters from the spacing tokens, growing with the screen. */
+
+.root {
+  padding-inline: var(--gutter);
+  padding-top: 24px;
+  padding-bottom: 72px;
+
+  @mixin larger-than $mantine-breakpoint-sm {
+    padding-inline: var(--gutter-md);
+  }
+
+  @mixin larger-than $mantine-breakpoint-lg {
+    padding-inline: var(--gutter-lg);
+  }
+}

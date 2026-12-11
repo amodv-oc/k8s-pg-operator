@@ -1,0 +1,140 @@
+/* Copied from Runway (resources/css/tokens/colors.css), which holds the
+   SmartyGrants DevOps design system's values. Change them there first. */
+/* SmartyGrants DevOps design system — colour tokens. The design system's
+   tokens.json is the source of truth: change a value there and here together.
+   The dark values live in dark.css. */
+:root {
+  /* ---- Green tiers (four calibrated shades, each with one surface role) ---- */
+  --green-core: #006241; /* headings, primary brand signal */
+  --green-accent: #00754a; /* filled CTAs, FAB, focus ring */
+  --green-deep: #1e3932; /* feature bands, footer, dark panels */
+  --green-uplift: #2b5148; /* decorative accents, dark inner surfaces */
+  --green-light: #d4e9e2; /* pale mint wash, valid-state tint base */
+  --green-consent: #008248; /* consent/notice affirmative action only */
+
+  /* ---- Gold: ceremony only (promoted / production-tier moments) ---- */
+  --gold: #cba258;
+  --gold-light: #dfc49d;
+  --gold-lightest: #faf6ee;
+
+  /* ---- Warm paper ramp: the canvas everything else is printed on ---- */
+  --paper-0: #ffffff; /* panels */
+  --paper-1: #faf8f4; /* page canvas */
+  --paper-2: #f4f1ea; /* quiet inset on a white panel: table headers, wells */
+  --paper-3: #ece7dc; /* deeper well: segmented trough, the identity strip */
+
+  /* ---- Raw surfaces. The neutrals now sit on the paper ramp, so every
+     existing consumer warms up without being touched. ---- */
+  --white: #ffffff;
+  --neutral-cool: var(--paper-2); /* quiet inset */
+  --neutral-warm: var(--paper-1); /* primary page canvas */
+  --ceramic: var(--paper-3); /* zone separator canvas */
+  --black: #000000;
+
+  /* ---- Ink ---- */
+  --ink: rgba(0, 0, 0, 0.87);
+  --ink-soft: rgba(0, 0, 0, 0.58);
+  --ink-invert: rgba(255, 255, 255, 1);
+  --ink-invert-soft: rgba(255, 255, 255, 0.7);
+  --ink-slate-green: #33433d; /* dusty reading green for ceremony surfaces */
+
+  /* ---- Semantic states ---- */
+  --red: #c82014;
+  --yellow: #fbbc05;
+  --tint-valid: hsl(160 32% 87% / 33%);
+  --tint-invalid: hsl(4 82% 43% / 5%);
+
+  /* ---- Lines. Warm, because a blue-grey hairline on warm paper reads as
+     a smudge. Nothing reads these raw, only through the aliases below. ---- */
+  --input-border: #dcd6c8;
+  --hairline: #e9e4d9;
+  --line-strong: #cdc5b4; /* board region separators */
+
+  /* ---- Black alpha ladder (dark overlays on light surfaces) ---- */
+  --black-a-06: rgba(0, 0, 0, 0.06);
+  --black-a-10: rgba(0, 0, 0, 0.1);
+  --black-a-20: rgba(0, 0, 0, 0.2);
+  --black-a-30: rgba(0, 0, 0, 0.3);
+  --black-a-40: rgba(0, 0, 0, 0.4);
+  --black-a-50: rgba(0, 0, 0, 0.5);
+  --black-a-60: rgba(0, 0, 0, 0.6);
+  --black-a-70: rgba(0, 0, 0, 0.7);
+  --black-a-80: rgba(0, 0, 0, 0.8);
+  --black-a-90: rgba(0, 0, 0, 0.9);
+
+  /* ---- White alpha ladder (light overlays on dark surfaces) ---- */
+  --white-a-10: rgba(255, 255, 255, 0.1);
+  --white-a-20: rgba(255, 255, 255, 0.2);
+  --white-a-30: rgba(255, 255, 255, 0.3);
+  --white-a-40: rgba(255, 255, 255, 0.4);
+  --white-a-50: rgba(255, 255, 255, 0.5);
+  --white-a-60: rgba(255, 255, 255, 0.6);
+  --white-a-70: rgba(255, 255, 255, 0.7);
+  --white-a-80: rgba(255, 255, 255, 0.8);
+  --white-a-90: rgba(255, 255, 255, 0.9);
+
+  /* ---- Semantic aliases: use these in components ---- */
+  --surface-page: var(--neutral-warm);
+  --surface-zone: var(--ceramic);
+  --surface-card: var(--paper-0); /* the panel step, not literally white */
+  --surface-quiet: var(--neutral-cool);
+  --surface-band: var(--green-deep);
+  --surface-footer: var(--green-deep);
+  --surface-ceremony: var(--gold-lightest);
+  --surface-strip: var(--black);
+  --surface-inset: var(--paper-2); /* segmented trough, toolbar container */
+  --surface-well: var(--paper-3); /* identity strip, deepest inset */
+  --surface-raised: var(--paper-0); /* the white pill inside a trough */
+  --surface-selected: var(--green-light); /* selected row, active chip */
+  --surface-danger-tint: #fdf0ee; /* pink wash that carries --red at 5.1:1 */
+  --surface-warning-tint: #fdf6e4; /* yellow wash; --yellow fails as ink, so text stays --ink */
+
+  --text-heading: var(--green-core);
+  --text-body: var(--ink);
+  --text-secondary: var(--ink-soft);
+  --text-on-band: var(--ink-invert);
+  --text-on-band-secondary: var(--ink-invert-soft);
+  --text-ceremony: var(--ink-slate-green);
+
+  --cta-fill: var(--green-accent);
+  --cta-fill-text: var(--white);
+  --cta-outline: var(--green-accent);
+  --cta-strip-fill: var(--black);
+  --cta-invert-fill: var(--white);
+  --cta-invert-text: var(--green-accent);
+
+  --border-field: var(--input-border);
+  --border-field-focus: var(--green-accent);
+  --border-hairline: var(--hairline);
+  --border-strong: var(--line-strong);
+  --border-ceremony: var(--gold);
+
+  --state-danger: var(--red);
+  --state-warning: var(--yellow);
+  --state-ok: var(--green-accent);
+  --state-promoted: var(--gold);
+
+  --link-color: var(--green-accent);
+  --link-color-hover: var(--green-core);
+  --focus-ring: var(--green-accent);
+
+  /* ---- Roles that components used to reach for the raw palette for ----
+     Every one of these resolves to exactly the colour its callers used
+     before, so the light theme is unchanged. They exist so that a theme has
+     one place to say "accent text" rather than 47 places saying "green". */
+  --text-accent: var(--green-core); /* accent-coloured text and icons */
+  --text-accent-soft: var(--green-accent); /* the lighter accent, for links and ok marks */
+  --text-danger: var(--red);
+  /* Gold itself reads at 2.2:1 as ink, so promoted text and icons take a
+     darker gold of the same hue: 4.85:1 on --surface-ceremony, 5.2:1 on
+     --surface-card. Gold stays exact for fills, edges and marks. */
+  --text-promoted: #88672a;
+  --text-on-accent: var(--white); /* text on a filled accent: flips with the theme */
+  --ink-on-bright: var(--ink); /* ink on yellow or gold, which stay bright in both themes */
+  --wordmark-ink: #404040; /* the logo sets its own weight, not the body ink's */
+  --border-accent: var(--green-core);
+
+  --surface-valid-tint: var(--tint-valid);
+  --surface-invalid-tint: var(--tint-invalid);
+  --scrim: var(--black-a-50); /* the wash behind an overlay */
+}

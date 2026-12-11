@@ -1,43 +1,31 @@
-import { Anchor, Breadcrumbs, Group, Stack, Text, Title } from '@mantine/core'
-import { Link } from 'react-router-dom'
+import { Title } from '@mantine/core'
 
-export function PageHeader({ title, subtitle, crumbs, actions, badge, mono }) {
+import { BackLink } from './BackLink'
+import classes from './PageHeader.module.css'
+
+/**
+ * A page's title, as Runway sets one: 24px semibold in the heading green, an
+ * optional pill beside it, and a line of secondary copy under it. A detail
+ * page names the list it came from in `back`, which becomes the link above,
+ * and a namespaced resource is titled `namespace / name`, the namespace quiet.
+ */
+export function PageHeader({ title, namespace, subtitle, back, actions, badge }) {
   return (
-    <Stack gap="xs" mb="lg">
-      {crumbs?.length > 0 && (
-        <Breadcrumbs separator="/" fz="sm">
-          {crumbs.map((crumb) =>
-            crumb.to ? (
-              <Anchor key={crumb.label} component={Link} to={crumb.to} c="dimmed" fz="sm">
-                {crumb.label}
-              </Anchor>
-            ) : (
-              <Text key={crumb.label} c="dimmed" fz="sm">
-                {crumb.label}
-              </Text>
-            ),
-          )}
-        </Breadcrumbs>
-      )}
-      <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
+    <header className={classes.root}>
+      {back && <BackLink to={back.to} label={`Back to ${back.label.toLowerCase()}`} />}
+      <div className={classes.row}>
         <div>
-          <Group gap="sm" align="center" wrap="wrap">
-            {/* A detail page is titled with the resource's own name, which is
-                an identifier the operator read off a server - so it is set in
-                the mono face the rest of the console reads identifiers in. */}
-            <Title order={2} className="pgop-heading" ff={mono ? 'monospace' : undefined}>
+          <Title order={1} className={classes.title}>
+            <span>
+              {namespace && <span className={classes.namespace}>{namespace} / </span>}
               {title}
-            </Title>
+            </span>
             {badge}
-          </Group>
-          {subtitle && (
-            <Text c="dimmed" fz="md" mt={8} className="pgop-wrap" style={{ textWrap: 'pretty', maxWidth: '70ch' }}>
-              {subtitle}
-            </Text>
-          )}
+          </Title>
+          {subtitle && <p className={classes.subtitle}>{subtitle}</p>}
         </div>
-        {actions}
-      </Group>
-    </Stack>
+        {actions && <div className={classes.actions}>{actions}</div>}
+      </div>
+    </header>
   )
 }

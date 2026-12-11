@@ -12,6 +12,7 @@ import { Pill } from '../components/Pill'
 import { RelativeTime } from '../components/RelativeTime'
 import { TableSkeleton } from '../components/TableSkeleton'
 import { useFilters } from '../lib/filters'
+import { EMPTY } from '../lib/format'
 import { accessTone, COUNTS, retentionTone } from '../lib/phase'
 import { useUsers } from '../lib/queries'
 
@@ -27,7 +28,7 @@ export function Users() {
     <Page>
       <PageHeader
         title="Users"
-        subtitle="A PostgresUser is a LOGIN role granted membership of a database's group role — it holds no object privileges of its own."
+        subtitle="A PostgresUser is a LOGIN role granted membership of a database's group role. It holds no object privileges of its own."
       />
 
       <Panel
@@ -65,8 +66,8 @@ export function Users() {
           />
         )}
         {rows.length > 0 && (
-          <Table.ScrollContainer minWidth={980} type="native">
-            <Table fz="sm">
+          <Table.ScrollContainer minWidth={1120} type="native">
+            <Table>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Name</Table.Th>
@@ -87,6 +88,7 @@ export function Users() {
                         component={Link}
                         to={`/users/${user.namespace}/${user.name}`}
                         fw={600}
+                        className="pgop-nowrap"
                       >
                         {user.name}
                       </Anchor>
@@ -101,7 +103,7 @@ export function Users() {
                     </Table.Td>
                     <Table.Td>
                       <Text fz="xs" ff="monospace" c="dimmed">
-                        {user.username ?? '—'}
+                        {user.username ?? EMPTY}
                       </Text>
                     </Table.Td>
                     <Table.Td>
@@ -110,7 +112,7 @@ export function Users() {
                           {user.instance}
                         </Anchor>
                       ) : (
-                        '—'
+                        EMPTY
                       )}
                     </Table.Td>
                     <Table.Td>
@@ -131,11 +133,16 @@ export function Users() {
                       </Group>
                     </Table.Td>
                     <Table.Td>
-                      <Pill
-                        tone={retentionTone(user.retention_policy)}
-                        variant="outline"
-                        label={user.retention_policy ?? '—'}
-                      />
+                      {user.retention_policy ? (
+                        <Pill
+                          tone={retentionTone(user.retention_policy)}
+                          glyph={false}
+                          variant="outline"
+                          label={user.retention_policy}
+                        />
+                      ) : (
+                        EMPTY
+                      )}
                     </Table.Td>
                     <Table.Td>
                       <RelativeTime value={user.last_reconciled_at} fz="sm" c="dimmed" />

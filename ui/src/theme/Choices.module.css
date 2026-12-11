@@ -1,0 +1,137 @@
+/* Checkbox and Radio: a card-coloured box with a field border that fills with
+   the CTA colour when chosen. The tick flips to dark ink on the dark theme's
+   light fill, through --text-on-accent. */
+
+.checkInput {
+  background-color: var(--surface-card);
+  border-color: var(--border-field);
+  transition: all var(--duration-fast) var(--ease-spring);
+}
+
+.checkInput:checked {
+  background-color: var(--cta-fill);
+  border-color: var(--border-field-focus);
+}
+
+.checkInput:disabled {
+  background-color: var(--surface-quiet);
+  border-color: var(--border-hairline);
+  opacity: 0.6;
+}
+
+.checkLabel {
+  --label-offset-start: var(--space-3);
+
+  font: var(--type-small);
+  letter-spacing: var(--tracking-normal);
+  color: var(--text-body);
+}
+
+.checkLabel:where([data-disabled]) {
+  color: var(--text-secondary);
+}
+
+.checkDescription {
+  --label-offset-start: var(--space-3);
+
+  font: var(--type-micro);
+  letter-spacing: var(--tracking-normal);
+  color: var(--text-secondary);
+}
+
+/* ---- Chip: pills are for things that toggle. Selection is a tint, not a
+   fill: the old Toolbar's active button. ---- */
+
+.chipLabel {
+  font: var(--type-button-small);
+  letter-spacing: var(--tracking-normal);
+  transition: var(--transition-button);
+}
+
+.chipLabel:not([data-disabled]):not([data-checked]) {
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-field);
+  color: var(--text-secondary);
+}
+
+@media (hover: hover) {
+  .chipLabel:not([data-disabled]):not([data-checked]):hover {
+    background-color: var(--surface-quiet);
+    color: var(--text-body);
+  }
+}
+
+.chipLabel:not([data-disabled])[data-checked] {
+  border: 1px solid transparent;
+}
+
+/* ---- SegmentedControl: a warm trough, and a raised pill for the chosen
+   option. The pill's radius is the trough's minus its padding, or the corners
+   will not nest. ---- */
+
+.segmentedRoot {
+  padding: 2px;
+  gap: 2px;
+  background: var(--surface-inset);
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+}
+
+.segmentedIndicator {
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-segment);
+  border-radius: var(--radius-control);
+}
+
+.segmentedControl {
+  border: none;
+}
+
+.segmentedControl::before {
+  display: none;
+}
+
+.segmentedLabel {
+  font: var(--type-button-small);
+  font-weight: var(--weight-regular);
+  letter-spacing: var(--tracking-normal);
+  color: var(--text-secondary);
+  border-radius: var(--radius-control);
+}
+
+.segmentedLabel:where([data-active]) {
+  font-weight: var(--weight-semibold);
+  color: var(--text-accent);
+}
+
+.segmentedLabel:where([data-active])::before {
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-segment);
+  border-radius: var(--radius-control);
+}
+
+@media (hover: hover) {
+  .segmentedLabel:where(:not([data-disabled], [data-active], [data-read-only])):hover {
+    color: var(--text-body);
+  }
+}
+
+/* ---- Switch: the auto-refresh toggle. The track rests on the field border
+   and fills with the CTA colour when on, like a checkbox. ---- */
+
+.switchTrack {
+  background-color: var(--surface-inset);
+  border-color: var(--border-field);
+  transition: var(--transition-button);
+}
+
+.switchTrack:where(input:checked + *) {
+  background-color: var(--cta-fill);
+  border-color: var(--cta-fill);
+}
+
+.switchLabel {
+  font: var(--type-small);
+  letter-spacing: var(--tracking-normal);
+  color: var(--text-body);
+}

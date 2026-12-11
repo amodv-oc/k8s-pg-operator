@@ -1,0 +1,39 @@
+/* Runway's DetailTable: label on the left, value on the right, a hairline
+   under every row. Labels stay on one line and a long value wraps instead.
+   The selectors are doubled so they out-rank the theme's caps table headers. */
+
+.table .tr {
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.table .tr:last-child {
+  border-bottom: none;
+}
+
+.table .th {
+  padding-inline-end: var(--space-4);
+  background: none;
+  font: var(--type-small);
+  text-transform: none;
+  letter-spacing: var(--tracking-normal);
+  color: var(--text-body);
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+
+.table .td {
+  font: var(--weight-bold) var(--text-2) / 1.5 var(--font-sans);
+  color: var(--text-body);
+  text-align: right;
+  vertical-align: baseline;
+  overflow-wrap: anywhere;
+}
+
+.table .td:where([data-mono]) {
+  font: var(--weight-semibold) var(--text-2) / 1.5 var(--font-mono);
+}
+
+/* A row of pills lines up with the text values, on the right. */
+.table .td > :global(.mantine-Group-root) {
+  justify-content: flex-end;
+}

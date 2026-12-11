@@ -1,0 +1,59 @@
+/* A kind's tile on the overview. The whole tile is a link into its list, so
+   it lifts a step on hover, from the panel shadow to the floating one. */
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 20px;
+  cursor: pointer;
+  transition: var(--transition-button);
+}
+
+@media (hover: hover) {
+  .tile:hover {
+    box-shadow: var(--shadow-chip);
+  }
+}
+
+.tile:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: var(--weight-semibold) var(--text-3) / 1.3 var(--font-sans);
+  color: var(--text-heading);
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-round);
+  background: var(--surface-selected);
+  color: var(--text-accent);
+}
+
+.total {
+  font: var(--weight-semibold) var(--text-6) / 1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-heading);
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+}

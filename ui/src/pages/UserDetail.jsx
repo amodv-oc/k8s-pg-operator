@@ -13,6 +13,7 @@ import { Pill } from '../components/Pill'
 import { RelativeTime } from '../components/RelativeTime'
 import { SecretPanel } from '../components/SecretPanel'
 import { TableSkeleton } from '../components/TableSkeleton'
+import { EMPTY } from '../lib/format'
 import { retentionTone } from '../lib/phase'
 import { useUser } from '../lib/queries'
 
@@ -20,12 +21,12 @@ export function UserDetail() {
   const { namespace, name } = useParams()
   const { data: user, isPending, isError, error } = useUser(namespace, name)
 
-  const crumbs = [{ label: 'Users', to: '/users' }, { label: namespace }, { label: name }]
+  const back = { label: 'Users', to: '/users' }
 
   if (isError) {
     return (
       <Page>
-        <PageHeader title={name} crumbs={crumbs} mono />
+        <PageHeader title={name} back={back} namespace={namespace} />
         <ErrorState error={error} />
       </Page>
     )
@@ -33,7 +34,7 @@ export function UserDetail() {
   if (isPending || !user) {
     return (
       <Page>
-        <PageHeader title={name} crumbs={crumbs} mono />
+        <PageHeader title={name} back={back} namespace={namespace} />
         <TableSkeleton rows={6} />
       </Page>
     )
@@ -43,13 +44,12 @@ export function UserDetail() {
     <Page>
       <PageHeader
         title={user.name}
-        crumbs={crumbs}
-        mono
-        badge={<PhaseBadge phase={user.phase} size="lg" />}
+        back={back} namespace={namespace}
+        badge={<PhaseBadge phase={user.phase} />}
         subtitle={user.message}
         actions={
           <Text fz="sm" c="dimmed">
-            reconciled <RelativeTime value={user.last_reconciled_at} fz="sm" c="dimmed" />
+            Reconciled <RelativeTime value={user.last_reconciled_at} fz="sm" c="dimmed" />
           </Text>
         }
       />
@@ -84,6 +84,7 @@ export function UserDetail() {
                   value: user.retention_policy && (
                     <Pill
                       tone={retentionTone(user.retention_policy)}
+                      glyph={false}
                       variant="outline"
                       label={user.retention_policy}
                     />
@@ -94,7 +95,7 @@ export function UserDetail() {
                   value:
                     user.generation == null
                       ? null
-                      : `${user.observed_generation ?? '—'} observed of ${user.generation}`,
+                      : `${user.observed_generation ?? EMPTY} observed of ${user.generation}`,
                 },
               ]}
             />

@@ -94,9 +94,14 @@ registration/timers, or the pod's container topology, verify it with
 
 ### Working on the dashboard (`ui/`)
 
-Plain JavaScript (no TypeScript), React on Mantine 9, themed from Tailwind's
-design tokens folded into Mantine's palette — no Tailwind dependency, no
-webfont, no external requests from the page at all. There is deliberately no
+Plain JavaScript (no TypeScript), React on Mantine 9, wearing the
+SmartyGrants DevOps design system exactly as Runway does: `src/theme/tokens/`
+is a copy of `runway/resources/css/tokens/`, and the Mantine theme beside it is
+Runway's `ds/theme/`, pointing every value at a `var(--…)` token so dark mode
+flips in `tokens/dark.css` alone. Change a token in Runway first and copy it
+across; write no colour outside `tokens/`. Icons are Phosphor only; the fonts
+(Bricolage Grotesque, Faster One for the wordmark) load from Google Fonts,
+the page's only external request. There is deliberately no
 test runner in `ui/`; correctness is enforced by ESLint, the production build,
 and `make ui-image-check` (see below). Don't add one unless asked.
 

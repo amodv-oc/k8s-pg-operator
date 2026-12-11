@@ -1,0 +1,128 @@
+/* The shell, as Runway's: a 64px header, the cluster strip under it on wide
+   screens, and the phone menu that takes over the header's links below `sm`. */
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding-inline: var(--gutter);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-nav);
+
+  @mixin larger-than $mantine-breakpoint-sm {
+    padding-inline: var(--gutter-md);
+  }
+
+  @mixin larger-than $mantine-breakpoint-lg {
+    padding-inline: var(--gutter-lg);
+  }
+
+  @mixin smaller-than $mantine-breakpoint-lg {
+    gap: var(--space-3);
+  }
+
+  @mixin smaller-than $mantine-breakpoint-sm {
+    gap: var(--space-2);
+  }
+}
+
+.header > * {
+  flex: none;
+}
+
+/* On a tablet the pills drop their icons so the row fits beside the wordmark.
+   The current pill still says so by more than colour: it is raised, semibold
+   and `aria-current`. */
+@mixin smaller-than $mantine-breakpoint-md {
+  .headerNav svg {
+    display: none;
+  }
+}
+
+.wordmark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  font: var(--type-wordmark);
+  letter-spacing: 0.5px;
+  color: var(--wordmark-ink);
+  white-space: nowrap;
+
+  @mixin smaller-than $mantine-breakpoint-sm {
+    font-size: var(--text-4);
+  }
+}
+
+.wordmark:hover {
+  color: var(--wordmark-ink);
+}
+
+.header > .headerNav {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.spacer,
+.header > .spacer {
+  flex: 1;
+  min-width: 0;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* ---- Cluster strip (sm and up) ---- */
+
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  padding-block: 6px;
+  padding-inline: var(--gutter-md);
+  background: var(--surface-well);
+  border-bottom: 1px solid var(--border-hairline);
+
+  @mixin larger-than $mantine-breakpoint-lg {
+    padding-inline: var(--gutter-lg);
+  }
+}
+
+/* ---- Phone menu (below sm) ---- */
+
+.navbar {
+  gap: var(--space-4);
+  padding: var(--space-3) var(--gutter) var(--space-4);
+  overflow-y: auto;
+  background: var(--surface-card);
+  border-top: 1px solid var(--border-hairline);
+  transition-property: transform, top, height, visibility;
+
+  /* Never shown from sm up: the header carries the links there. */
+  @mixin larger-than $mantine-breakpoint-sm {
+    display: none;
+  }
+}
+
+/* A closed menu is out of the tab order and the accessibility tree, not just
+   off screen. `visibility` stays visible for the whole slide-out. */
+.navbar:not([data-open]) {
+  visibility: hidden;
+}
+
+.navLink {
+  min-height: 48px;
+}
+
+.menuFooter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-hairline);
+}

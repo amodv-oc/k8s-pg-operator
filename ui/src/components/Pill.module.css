@@ -1,0 +1,6 @@
+/* A pill is one word, or a short phrase, and is never cut short: in a narrow
+   table column the column widens instead (or the table scrolls). */
+.pill {
+  flex: none;
+  min-width: max-content;
+}

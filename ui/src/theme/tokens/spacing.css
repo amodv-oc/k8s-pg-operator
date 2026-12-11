@@ -1,0 +1,41 @@
+/* Copied from Runway (resources/css/tokens/spacing.css), which holds the
+   SmartyGrants DevOps design system's values. Change them there first. */
+:root {
+  /* Rhythm scale — 16px (--space-3) is the system's most frequent unit */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 32px;
+  --space-6: 40px;
+  --space-7: 48px;
+  --space-8: 56px;
+  --space-9: 64px;
+
+  /* Outer gutters scale with viewport */
+  --gutter: 16px;
+  --gutter-md: 24px;
+  --gutter-lg: 40px;
+
+  /* Column widths */
+  --column-sm: 343px;
+  --column-md: 500px;
+  --column-lg: 720px;
+  --column-xl: 1440px;
+
+  /* Structural */
+  --nav-height-xs: 64px;
+  --nav-height-sm: 72px;
+  --nav-height-md: 83px;
+  --nav-height-lg: 99px;
+  --subnav-height: 53px;
+  --subnav-height-inner: 48px;
+  --band-padding-y: var(--space-9);
+  --card-padding: var(--space-3);
+  --card-padding-lg: var(--space-4);
+  --modal-padding: 24px;
+  --modal-padding-top: 88px;
+  --fab-size: 56px;
+  --fab-size-mini: 40px;
+  --fab-touch-offset: -8px;
+}

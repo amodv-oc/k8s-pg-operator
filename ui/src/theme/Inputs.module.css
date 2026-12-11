@@ -1,0 +1,96 @@
+/* Fields. The label stacks above the field in the caps style the design
+   language reserves for field labels (see the old ds/FloatingLabelInput), and
+   the hint or error sits beneath it. */
+
+.inputWrapperRoot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.label {
+  align-self: flex-start;
+  font: var(--type-label-caps);
+  text-transform: uppercase;
+  letter-spacing: 0.325px;
+  color: var(--text-body);
+}
+
+.description {
+  font: var(--type-micro);
+  letter-spacing: var(--tracking-normal);
+  color: var(--text-secondary);
+}
+
+.error {
+  font: var(--type-micro);
+  letter-spacing: var(--tracking-normal);
+  color: var(--text-danger);
+}
+
+/* The flex gap above does the spacing, so the field's own offset goes. */
+.inputRoot {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.inputRoot:where([data-variant='default']) {
+  --input-bd: var(--border-field);
+  --input-bg: var(--surface-card);
+  --input-bd-focus: var(--border-field-focus);
+}
+
+.inputRoot:where([data-variant='filled']) {
+  --input-bd: transparent;
+  --input-bg: var(--surface-inset);
+  --input-bd-focus: var(--border-field-focus);
+}
+
+/* Restated because the rules above sit outside Mantine's layer and would
+   otherwise beat its error border. */
+.inputRoot:where([data-error]):not([data-variant='unstyled']) {
+  --input-bd: var(--state-danger);
+}
+
+.input {
+  letter-spacing: var(--tracking-normal);
+  transition: var(--transition-button);
+}
+
+.input::placeholder {
+  color: var(--text-secondary);
+}
+
+.section {
+  color: var(--text-secondary);
+}
+
+/* ---- Option lists: Select, Autocomplete, Combobox ---- */
+
+.dropdown {
+  background: var(--surface-card);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-chip);
+  color: var(--text-body);
+}
+
+.option {
+  font: var(--type-small);
+  letter-spacing: var(--tracking-normal);
+  border-radius: var(--radius-field);
+}
+
+.option:where(:hover, [data-combobox-selected]) {
+  background: var(--surface-quiet);
+  color: var(--text-body);
+}
+
+.option:where([data-combobox-active]) {
+  color: var(--text-accent);
+  font-weight: var(--weight-semibold);
+}
+
+.empty {
+  color: var(--text-secondary);
+}

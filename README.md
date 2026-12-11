@@ -573,10 +573,10 @@ link. It polls every 10s by default (`ui.config.refreshIntervalMs`), which the
 API's own 5s response cache absorbs.
 
 The UI is plain JavaScript — no TypeScript — on [Mantine](https://mantine.dev)
-9, themed from Tailwind's design tokens: its palettes folded into Mantine's
-ten-slot colour arrays, its spacing, type, radius and shadow scales, and its
-`font-sans` stack. No Tailwind dependency, and no webfont, so the page makes no
-external request at all.
+9, in the SmartyGrants DevOps design system that Runway also wears: the same
+tokens, the same Mantine theme, Phosphor icons, and a light and a dark theme
+that follow the browser until someone picks one. The fonts load from Google
+Fonts, which is the page's only external request.
 
 **It inherits the API's exposure model.** Read-only, and it never returns a
 credential value — but it does enumerate database, role and Secret names, and

@@ -1,0 +1,18 @@
+/* Spins while any request is in flight: the polled refetches as well as a
+   press, so it is also the console's sign that it is still talking to the
+   API. Still for anyone who asked for less motion. */
+.busy svg {
+  animation: pgop-spin 1.6s linear infinite;
+}
+
+@keyframes pgop-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .busy svg {
+    animation: none;
+  }
+}

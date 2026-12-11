@@ -1,5 +1,5 @@
 import { Alert, Code, Stack, Text } from '@mantine/core'
-import { IconAlertTriangle, IconPlugConnectedX } from '@tabler/icons-react'
+import { PlugsIcon, WarningIcon } from '@phosphor-icons/react'
 
 /**
  * The API's failure modes are few and each says something specific, so they
@@ -10,30 +10,30 @@ function describe(error) {
   if (status === 0) {
     return {
       title: 'The state API is not answering',
-      icon: <IconPlugConnectedX size={18} />,
+      icon: <PlugsIcon size={18} weight="bold" />,
       hint: 'The dashboard was served, so nginx is up. The api container in the same pod is not.',
     }
   }
   if (status === 503) {
     return {
       title: 'The operator cannot reach Kubernetes',
-      icon: <IconPlugConnectedX size={18} />,
+      icon: <PlugsIcon size={18} weight="bold" />,
       hint: 'The API is running but its client to the cluster is failing. It reports the reason below.',
     }
   }
   if (status === 404) {
-    return { title: 'Not found', icon: <IconAlertTriangle size={18} />, hint: null }
+    return { title: 'Not found', icon: <WarningIcon size={18} weight="fill" />, hint: null }
   }
   if (status === 502) {
     return {
       title: 'The operator reported an error',
-      icon: <IconAlertTriangle size={18} />,
+      icon: <WarningIcon size={18} weight="fill" />,
       hint: null,
     }
   }
   return {
     title: status ? `Request failed with ${status}` : 'Request failed',
-    icon: <IconAlertTriangle size={18} />,
+    icon: <WarningIcon size={18} weight="fill" />,
     hint: null,
   }
 }

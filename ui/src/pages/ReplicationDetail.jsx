@@ -1,5 +1,5 @@
 import { Alert, Anchor, Code, Grid, Group, SimpleGrid, Stack, Table, Text } from '@mantine/core'
-import { IconShieldLock } from '@tabler/icons-react'
+import { LockKeyIcon } from '@phosphor-icons/react'
 import { Link, useParams } from 'react-router-dom'
 
 import { ConditionsTable } from '../components/ConditionsTable'
@@ -15,7 +15,7 @@ import { RelativeTime } from '../components/RelativeTime'
 import { StatePill } from '../components/StatePill'
 import { TableSkeleton } from '../components/TableSkeleton'
 import { ThresholdMeter } from '../components/ThresholdMeter'
-import { formatThreshold } from '../lib/format'
+import { EMPTY, formatThreshold } from '../lib/format'
 import { useReplication } from '../lib/queries'
 import { SYNC_STATES, replicationTableRows } from '../lib/resources'
 
@@ -30,7 +30,6 @@ function EndPanel({ title, end, extra }) {
   return (
     <Panel title={title} h="100%">
       <DetailGrid
-        labelWidth={130}
         items={[
           {
             label: 'Instance',
@@ -80,7 +79,7 @@ function HealthPanel({ replication }) {
       description="Lag and retained WAL are read from the slot on the source; the worker and errors from the subscription on the target."
       actions={
         <Text fz="xs" c="dimmed">
-          observed <RelativeTime value={health.observed_at} fz="xs" c="dimmed" />
+          Observed <RelativeTime value={health.observed_at} fz="xs" c="dimmed" />
         </Text>
       }
     >
@@ -142,7 +141,7 @@ function TablesPanel({ replication }) {
     >
       {rows.length ? (
         <Table.ScrollContainer minWidth={720} type="native">
-          <Table fz="sm" verticalSpacing="xs">
+          <Table verticalSpacing="xs">
             <Table.Thead>
               <Table.Tr>
                 <Table.Th w="28%">Table</Table.Th>
@@ -183,7 +182,7 @@ function TablesPanel({ replication }) {
                         </Stack>
                       ) : (
                         <Text fz="xs" c="dimmed">
-                          —
+                          {EMPTY}
                         </Text>
                       )}
                     </Table.Td>
@@ -203,12 +202,12 @@ function TablesPanel({ replication }) {
 export function ReplicationDetail() {
   const { namespace, name } = useParams()
   const { data: replication, isPending, isError, error } = useReplication(namespace, name)
-  const crumbs = [{ label: 'Replications', to: '/replications' }, { label: namespace }, { label: name }]
+  const back = { label: 'Replications', to: '/replications' }
 
   if (isError) {
     return (
       <Page>
-        <PageHeader title={name} crumbs={crumbs} mono />
+        <PageHeader title={name} back={back} namespace={namespace} />
         <ErrorState error={error} />
       </Page>
     )
@@ -216,7 +215,7 @@ export function ReplicationDetail() {
   if (isPending || !replication) {
     return (
       <Page>
-        <PageHeader title={name} crumbs={crumbs} mono />
+        <PageHeader title={name} back={back} namespace={namespace} />
         <TableSkeleton rows={6} />
       </Page>
     )
@@ -229,18 +228,17 @@ export function ReplicationDetail() {
     <Page>
       <PageHeader
         title={replication.name}
-        crumbs={crumbs}
-        mono
+        back={back} namespace={namespace}
         badge={
           <Group gap={6}>
-            <PhaseBadge phase={replication.phase} size="lg" />
-            <StatePill state={replication.state} message={streaming?.message} size="lg" />
+            <PhaseBadge phase={replication.phase} />
+            <StatePill state={replication.state} message={streaming?.message} />
           </Group>
         }
         subtitle={replication.message}
         actions={
           <Text fz="sm" c="dimmed">
-            reconciled <RelativeTime value={replication.last_reconciled_at} fz="sm" c="dimmed" />
+            Reconciled <RelativeTime value={replication.last_reconciled_at} fz="sm" c="dimmed" />
           </Text>
         }
       />
@@ -280,7 +278,6 @@ export function ReplicationDetail() {
         <Grid.Col span={12}>
           <Panel title="Credentials">
             <DetailGrid
-              labelWidth={130}
               items={[
                 {
                   label: 'Secret',
@@ -307,10 +304,10 @@ export function ReplicationDetail() {
                 },
               ]}
             />
-            <Alert color="cream" icon={<IconShieldLock size={18} />} variant="light" mt="md">
+            <Alert color="gray" variant="light" icon={<LockKeyIcon size={18} />} mt="md">
               <Text fz="xs">
                 This API never returns credential values or the subscription&apos;s connection
-                string — only the Secret&apos;s name and keys.
+                string, only the Secret&apos;s name and keys.
               </Text>
             </Alert>
           </Panel>

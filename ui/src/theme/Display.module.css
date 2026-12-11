@@ -1,0 +1,139 @@
+/* Data display: badges, tables, tabs, accordions, timelines. */
+
+.title {
+  color: var(--text-heading);
+  letter-spacing: var(--tracking-normal);
+}
+
+/* ---- Badge: the StatusPill chip. Sentence case, not Mantine's caps: the
+   word is the status, and it should read like one. ---- */
+
+.badge {
+  height: auto;
+  padding: 4px 12px;
+  font: var(--weight-bold) var(--text-1) / 1.2 var(--font-sans);
+  letter-spacing: 0.5px;
+  text-transform: none;
+  line-height: 1.2;
+}
+
+.badgeSection {
+  display: inline-flex;
+}
+
+/* ---- Table: caps headers on a quiet wash, hairline rows, a quiet hover. ---- */
+
+.table {
+  --table-border-color: var(--border-hairline);
+  --table-hover-color: var(--surface-quiet);
+  --table-striped-color: var(--surface-page);
+
+  font: 400 var(--text-1) / 1.4 var(--font-sans);
+  letter-spacing: var(--tracking-normal);
+  color: var(--text-body);
+}
+
+.th {
+  background: var(--surface-quiet);
+  font: var(--type-label-caps);
+  text-transform: uppercase;
+  letter-spacing: 0.325px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* ---- Tabs ---- */
+
+.tabsRoot {
+  --tab-border-color: var(--border-hairline);
+  --tab-hover-color: var(--surface-quiet);
+}
+
+.tab {
+  font: var(--type-button-small);
+  font-weight: var(--weight-regular);
+  letter-spacing: var(--tracking-normal);
+  color: var(--text-secondary);
+}
+
+.tab:where([data-active]) {
+  font-weight: var(--weight-semibold);
+  color: var(--text-accent);
+}
+
+/* ---- Accordion ---- */
+
+.accordionItem {
+  --item-border-color: var(--border-hairline);
+  --item-filled-color: var(--surface-quiet);
+}
+
+.accordionControl {
+  color: var(--text-body);
+}
+
+@media (hover: hover) {
+  .accordionControl:where(:not(:disabled, [data-disabled])):hover {
+    background-color: var(--surface-quiet);
+  }
+}
+
+.accordionLabel {
+  font: var(--weight-semibold) var(--text-2) / 1.4 var(--font-sans);
+  letter-spacing: var(--tracking-normal);
+}
+
+.accordionChevron {
+  color: var(--text-secondary);
+}
+
+/* ---- Timeline: hairline track, the accent for what has happened. ---- */
+
+.timelineItem {
+  --item-border-color: var(--border-hairline);
+}
+
+.timelineBullet {
+  background-color: var(--surface-card);
+  border-color: var(--border-field);
+  color: var(--text-secondary);
+}
+
+.timelineBullet:where([data-with-child]) {
+  background-color: var(--surface-quiet);
+}
+
+.timelineBullet:where([data-active]) {
+  border-color: var(--tli-color, var(--tl-color));
+  background-color: var(--surface-card);
+  color: var(--cta-fill-text);
+}
+
+.timelineBullet:where([data-active]):where([data-with-child]) {
+  background-color: var(--tli-color, var(--tl-color));
+  color: var(--cta-fill-text);
+}
+
+.timelineTitle {
+  font: var(--weight-semibold) var(--text-2) / 1.4 var(--font-sans);
+  color: var(--text-body);
+}
+
+/* ---- Skeleton: a wash one step off the surface it stands in for. ---- */
+
+.skeleton::before {
+  background: var(--surface-card);
+}
+
+.skeleton::after {
+  background: var(--surface-well);
+}
+
+/* ---- Code: an identifier read back off a server, on the quiet inset. ---- */
+
+.code {
+  background: var(--surface-inset);
+  color: var(--text-body);
+  font-family: var(--font-mono);
+  border-radius: var(--radius-check);
+}
