@@ -62,9 +62,7 @@ async def test_rows_stream_through_the_filter_and_column_list(world: World) -> N
         "DELETE FROM audit.events WHERE id = 2",
         as_owner=True,
     )
-    await world.eventually(
-        "SELECT string_agg(id || '=' || kind, ',') FROM audit.events", "1=updated", "update and delete"
-    )
+    await world.eventually("SELECT string_agg(id || '=' || kind, ',') FROM audit.events", "1=updated", "update and delete")
 
 
 async def test_a_converged_subscription_changes_nothing(world: World) -> None:
@@ -119,10 +117,13 @@ async def test_disabling_pauses_and_enabling_resumes(world: World) -> None:
     await subscribed(world)
     world.replication["spec"]["enabled"] = False
     await world.run()
-    assert await world.target_value(
-        "SELECT bool_and(subenabled) FROM pg_subscription "
-        "WHERE subdbid = (SELECT oid FROM pg_database WHERE datname = current_database())"
-    ) is False
+    assert (
+        await world.target_value(
+            "SELECT bool_and(subenabled) FROM pg_subscription "
+            "WHERE subdbid = (SELECT oid FROM pg_database WHERE datname = current_database())"
+        )
+        is False
+    )
 
     await world.on_source("INSERT INTO audit.events VALUES (9, 'while disabled')", as_owner=True)
     world.replication["spec"]["enabled"] = True
@@ -216,9 +217,7 @@ async def make_unusable(world: World, instance: str, problem: str) -> Callable[[
 
     def restore() -> None:
         stored["spec"] = spec
-        world.k8s.core.seed(
-            OPERATOR_NS, f"{instance}-superuser", {"username": endpoint.username, "password": endpoint.password}
-        )
+        world.k8s.core.seed(OPERATOR_NS, f"{instance}-superuser", {"username": endpoint.username, "password": endpoint.password})
         world.ctx.invalidate(instance)
 
     return restore
@@ -226,15 +225,11 @@ async def make_unusable(world: World, instance: str, problem: str) -> Callable[[
 
 async def login_exists(world: World, login: str) -> bool:
     async with world.pools.connection(world.source) as conn:
-        return bool(
-            await fetch_scalar(conn, sql.SQL("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = %s)"), (login,))
-        )
+        return bool(await fetch_scalar(conn, sql.SQL("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = %s)"), (login,)))
 
 
 @pytest.mark.parametrize("problem", ["an invalid spec", "no credentials Secret"])
-async def test_an_unusable_target_instance_holds_the_finalizer_but_not_the_slot(
-    world: World, problem: str
-) -> None:
+async def test_an_unusable_target_instance_holds_the_finalizer_but_not_the_slot(world: World, problem: str) -> None:
     """A target instance that exists but cannot be used may still hold the subscription.
 
     So the finalizer stays, with a temporary error naming why - and the source,
@@ -293,15 +288,11 @@ async def target_system_identifier(world: World) -> int:
 
 
 def create_slot(world: World, name: str) -> None:
-    superuser_execute(
-        "SELECT pg_create_logical_replication_slot(%s, 'pgoutput')", (name,), database=world.source_db
-    )
+    superuser_execute("SELECT pg_create_logical_replication_slot(%s, 'pgoutput')", (name,), database=world.source_db)
 
 
 def drop_slot_if_left(name: str) -> None:
-    superuser_execute(
-        "SELECT pg_drop_replication_slot(slot_name) FROM pg_replication_slots WHERE slot_name = %s", (name,)
-    )
+    superuser_execute("SELECT pg_drop_replication_slot(slot_name) FROM pg_replication_slots WHERE slot_name = %s", (name,))
 
 
 async def test_teardown_drops_its_own_table_sync_slots_and_not_another_targets(world: World) -> None:
@@ -363,9 +354,7 @@ async def test_an_idle_slot_left_behind_is_adopted(world: World) -> None:
     needs, so it is used rather than dropped and recreated.
     """
     slot = replication_names(NS, world.replication["metadata"]["name"]).subscription
-    superuser_execute(
-        "SELECT pg_create_logical_replication_slot(%s, 'pgoutput')", (slot,), database=world.source_db
-    )
+    superuser_execute("SELECT pg_create_logical_replication_slot(%s, 'pgoutput')", (slot,), database=world.source_db)
     await world.run()
     assert f"adopted idle slot {slot}" in world.last_changes
     assert world.status["created"]["subscription"] is True
@@ -373,9 +362,7 @@ async def test_an_idle_slot_left_behind_is_adopted(world: World) -> None:
     await world.eventually("SELECT count(*) FROM audit.events", 1, "a change through the adopted slot")
 
 
-async def test_a_subscription_never_exists_without_its_marker(
-    world: World, monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def test_a_subscription_never_exists_without_its_marker(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     """CREATE SUBSCRIPTION and its COMMENT commit together, or neither does.
 
     An unmarked subscription of this name is refused as someone else's, so one
@@ -520,8 +507,7 @@ async def test_a_foreign_subscription_is_not_taken_over(world: World) -> None:
     taken = replication_names(NS, world.replication["metadata"]["name"]).subscription
     await world.on_target(
         # A non-superuser's subscription must carry a password, even unconnected.
-        f"CREATE SUBSCRIPTION {taken} CONNECTION 'host=nowhere dbname=x password=x' "
-        "PUBLICATION p WITH (connect = false)"
+        f"CREATE SUBSCRIPTION {taken} CONNECTION 'host=nowhere dbname=x password=x' PUBLICATION p WITH (connect = false)"
     )
     with pytest.raises(ConfigurationError, match="will not take it over"):
         await world.run()
@@ -617,14 +603,8 @@ async def test_a_partition_the_target_lacks_holds_the_refresh_back_not_the_table
     refresh waits for the target instead, and the pass still completes.
     """
     root = "CREATE TABLE public.readings (id int, at date, PRIMARY KEY (id, at)) PARTITION BY RANGE (at)"
-    y2026 = (
-        "CREATE TABLE public.readings_2026 PARTITION OF public.readings "
-        "FOR VALUES FROM ('2026-01-01') TO ('2027-01-01')"
-    )
-    y2027 = (
-        "CREATE TABLE public.readings_2027 PARTITION OF public.readings "
-        "FOR VALUES FROM ('2027-01-01') TO ('2028-01-01')"
-    )
+    y2026 = "CREATE TABLE public.readings_2026 PARTITION OF public.readings FOR VALUES FROM ('2026-01-01') TO ('2027-01-01')"
+    y2027 = "CREATE TABLE public.readings_2027 PARTITION OF public.readings FOR VALUES FROM ('2027-01-01') TO ('2028-01-01')"
     await world.on_source(root, y2026, as_owner=True)
     await world.on_target(root, y2026, as_owner=True)
     await subscribed(world)

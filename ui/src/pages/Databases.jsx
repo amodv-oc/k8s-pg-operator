@@ -12,6 +12,7 @@ import { AdoptedPill, Pill } from '../components/Pill'
 import { RelativeTime } from '../components/RelativeTime'
 import { TableSkeleton } from '../components/TableSkeleton'
 import { useFilters } from '../lib/filters'
+import { EMPTY } from '../lib/format'
 import { COUNTS, retentionTone } from '../lib/phase'
 import { useDatabases } from '../lib/queries'
 
@@ -67,8 +68,8 @@ export function Databases() {
           />
         )}
         {rows.length > 0 && (
-          <Table.ScrollContainer minWidth={980} type="native">
-            <Table fz="sm">
+          <Table.ScrollContainer minWidth={1120} type="native">
+            <Table>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Name</Table.Th>
@@ -92,6 +93,7 @@ export function Databases() {
                           component={Link}
                           to={`/databases/${db.namespace}/${db.name}`}
                           fw={600}
+                          className="pgop-nowrap"
                         >
                           {db.name}
                         </Anchor>
@@ -110,21 +112,26 @@ export function Databases() {
                             {db.instance}
                           </Anchor>
                         ) : (
-                          '—'
+                          EMPTY
                         )}
                       </Table.Td>
                       <Table.Td>
                         <Text fz="xs" ff="monospace" c="dimmed">
-                          {db.database_name ?? '—'}
+                          {db.database_name ?? EMPTY}
                         </Text>
                       </Table.Td>
                       <Table.Td>
                         <Group gap={6} wrap="nowrap">
-                          <Pill
-                            tone={retentionTone(db.retention_policy)}
-                            variant="outline"
-                            label={db.retention_policy ?? '—'}
-                          />
+                          {db.retention_policy ? (
+                            <Pill
+                              tone={retentionTone(db.retention_policy)}
+                              glyph={false}
+                              variant="outline"
+                              label={db.retention_policy}
+                            />
+                          ) : (
+                            EMPTY
+                          )}
                           {db.adopted && <AdoptedPill adoptedAt={db.adopted_at} />}
                         </Group>
                       </Table.Td>
@@ -138,7 +145,7 @@ export function Databases() {
                           </Group>
                         ) : (
                           <Text fz="xs" c="dimmed">
-                            —
+                            {EMPTY}
                           </Text>
                         )}
                       </Table.Td>

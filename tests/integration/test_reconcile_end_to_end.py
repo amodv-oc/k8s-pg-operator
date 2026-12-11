@@ -139,9 +139,7 @@ async def cleanup(ctx: ReconcileContext, pools: PoolRegistry, endpoint: Endpoint
 
 
 async def test_instance_reconcile_reports_server_capabilities(ctx, k8s) -> None:
-    obj = await k8s.custom.get_cluster_custom_object(
-        group="", version="", plural=PLURAL_INSTANCE, name=INSTANCE
-    )
+    obj = await k8s.custom.get_cluster_custom_object(group="", version="", plural=PLURAL_INSTANCE, name=INSTANCE)
     result = await reconcile_instance(ctx, obj)
     assert result.reachable is True
     assert int(result.status["serverVersion"].split(".")[0]) >= 14
@@ -155,9 +153,7 @@ async def test_instance_reconcile_reports_server_capabilities(ctx, k8s) -> None:
 
 async def test_instance_reports_a_missing_pushsecret_crd(ctx, k8s) -> None:
     k8s.apiextensions.crds = {}
-    obj = await k8s.custom.get_cluster_custom_object(
-        group="", version="", plural=PLURAL_INSTANCE, name=INSTANCE
-    )
+    obj = await k8s.custom.get_cluster_custom_object(group="", version="", plural=PLURAL_INSTANCE, name=INSTANCE)
     result = await reconcile_instance(ctx, obj)
     assert result.status["pushSecretsAvailable"] is False
     synced = next(c for c in result.conditions if c["type"] == "Synced")
@@ -166,9 +162,7 @@ async def test_instance_reports_a_missing_pushsecret_crd(ctx, k8s) -> None:
 
 
 async def test_unreachable_instance_is_reported_not_raised(ctx, k8s) -> None:
-    obj = await k8s.custom.get_cluster_custom_object(
-        group="", version="", plural=PLURAL_INSTANCE, name=INSTANCE
-    )
+    obj = await k8s.custom.get_cluster_custom_object(group="", version="", plural=PLURAL_INSTANCE, name=INSTANCE)
     obj["spec"]["port"] = 1  # nothing listening
     result = await reconcile_instance(ctx, obj)
     assert result.reachable is False
@@ -223,9 +217,7 @@ async def test_second_reconcile_reports_no_changes(ctx, cleanup, unique) -> None
     databases.append(name)
     roles.extend([f"{name}_owner", f"{name}_rw", f"{name}_ro"])
 
-    obj = db_resource(
-        name, schemas=[{"name": "audit"}], parameters={"search_path": "public, audit"}
-    )
+    obj = db_resource(name, schemas=[{"name": "audit"}], parameters={"search_path": "public, audit"})
     await run_db(ctx, obj)
     result, _ = await reconcile_database(ctx, obj)
 
@@ -356,18 +348,14 @@ async def test_removed_schema_is_dropped_under_drop_policy(ctx, cleanup, unique)
     result, instance = await reconcile_database(ctx, obj)
     status = build_db_status(result, instance, obj["status"], 2)
 
-    assert any(
-        change.startswith("dropped orphaned schema audit") for change in result.changes
-    )
+    assert any(change.startswith("dropped orphaned schema audit") for change in result.changes)
     assert status["orphanedSchemas"] == []
     assert "audit" not in status["observedSchemas"]
     # Ready unless this server also reports the unmanageable `public` schema.
     assert status["phase"] in {"Ready", "Drifted"}
 
 
-async def test_schema_created_outside_the_operator_is_never_dropped(
-    ctx, cleanup, unique, pools, endpoint
-) -> None:
+async def test_schema_created_outside_the_operator_is_never_dropped(ctx, cleanup, unique, pools, endpoint) -> None:
     """A DBA's schema is reported as unmanaged, even under a DROP policy."""
     databases, roles = cleanup
     name = f"e2e_unmanaged_{unique}"
@@ -389,9 +377,7 @@ async def test_schema_created_outside_the_operator_is_never_dropped(
     assert "handmade" in status["observedSchemas"], "an unmanaged schema must survive"
 
 
-async def test_immutable_encoding_change_is_reported_not_attempted(
-    ctx, cleanup, unique
-) -> None:
+async def test_immutable_encoding_change_is_reported_not_attempted(ctx, cleanup, unique) -> None:
     databases, roles = cleanup
     name = f"e2e_enc_{unique}"
     databases.append(name)
@@ -443,14 +429,10 @@ async def provisioned_db(ctx, k8s, cleanup, unique):
     return name, obj, roles
 
 
-async def test_user_reconcile_creates_role_grant_and_secret(
-    ctx, k8s, provisioned_db, cleanup
-) -> None:
+async def test_user_reconcile_creates_role_grant_and_secret(ctx, k8s, provisioned_db, cleanup) -> None:
     database, db_obj, _roles = provisioned_db
     _, tracked_roles = cleanup
-    obj = user_resource(
-        "orders-api", access=[{"dbRef": {"name": db_obj["metadata"]["name"]}, "role": "RW"}]
-    )
+    obj = user_resource("orders-api", access=[{"dbRef": {"name": db_obj["metadata"]["name"]}, "role": "RW"}])
     k8s.custom.add(obj, PLURAL_USER)
     tracked_roles.append("orders_api")
 
@@ -475,15 +457,11 @@ async def test_user_reconcile_creates_role_grant_and_secret(
     assert status["secretRef"] == {"name": "orders-api-pg-credentials", "namespace": NS}
 
 
-async def test_generated_credential_actually_connects(
-    ctx, k8s, provisioned_db, cleanup, endpoint, settings
-) -> None:
+async def test_generated_credential_actually_connects(ctx, k8s, provisioned_db, cleanup, endpoint, settings) -> None:
     """The credential published to the Secret is the one the server accepts."""
     database, db_obj, _ = provisioned_db
     _, tracked_roles = cleanup
-    obj = user_resource(
-        "conn-check", access=[{"dbRef": {"name": db_obj["metadata"]["name"]}, "role": "RW"}]
-    )
+    obj = user_resource("conn-check", access=[{"dbRef": {"name": db_obj["metadata"]["name"]}, "role": "RW"}])
     k8s.custom.add(obj, PLURAL_USER)
     tracked_roles.append("conn_check")
     await run_user(ctx, obj)
@@ -511,14 +489,10 @@ async def test_generated_credential_actually_connects(
     assert db_name == database
 
 
-async def test_user_reconcile_is_idempotent_and_does_not_rewrite_the_password(
-    ctx, k8s, provisioned_db, cleanup
-) -> None:
+async def test_user_reconcile_is_idempotent_and_does_not_rewrite_the_password(ctx, k8s, provisioned_db, cleanup) -> None:
     _database, db_obj, _ = provisioned_db
     _, tracked_roles = cleanup
-    obj = user_resource(
-        "idem-user", access=[{"dbRef": {"name": db_obj["metadata"]["name"]}, "role": "RO"}]
-    )
+    obj = user_resource("idem-user", access=[{"dbRef": {"name": db_obj["metadata"]["name"]}, "role": "RO"}])
     k8s.custom.add(obj, PLURAL_USER)
     tracked_roles.append("idem_user")
 
@@ -534,15 +508,11 @@ async def test_user_reconcile_is_idempotent_and_does_not_rewrite_the_password(
     assert first == second
 
 
-async def test_deleted_secret_is_recreated_with_a_working_password(
-    ctx, k8s, provisioned_db, cleanup, settings
-) -> None:
+async def test_deleted_secret_is_recreated_with_a_working_password(ctx, k8s, provisioned_db, cleanup, settings) -> None:
     """Self-healing: the old password is unrecoverable, so a new one is applied."""
     database, db_obj, _ = provisioned_db
     _, tracked_roles = cleanup
-    obj = user_resource(
-        "heal-user", access=[{"dbRef": {"name": db_obj["metadata"]["name"]}, "role": "RW"}]
-    )
+    obj = user_resource("heal-user", access=[{"dbRef": {"name": db_obj["metadata"]["name"]}, "role": "RW"}])
     k8s.custom.add(obj, PLURAL_USER)
     tracked_roles.append("heal_user")
     await run_user(ctx, obj)
@@ -608,21 +578,15 @@ async def test_byo_password_is_adopted(ctx, k8s, provisioned_db, cleanup, settin
         await registry.close_all()
 
 
-async def test_changing_access_level_swaps_the_membership(
-    ctx, k8s, provisioned_db, cleanup, pools, endpoint
-) -> None:
+async def test_changing_access_level_swaps_the_membership(ctx, k8s, provisioned_db, cleanup, pools, endpoint) -> None:
     database, db_obj, _ = provisioned_db
     _, tracked_roles = cleanup
-    obj = user_resource(
-        "level-user", access=[{"dbRef": {"name": db_obj["metadata"]["name"]}, "role": "RW"}]
-    )
+    obj = user_resource("level-user", access=[{"dbRef": {"name": db_obj["metadata"]["name"]}, "role": "RW"}])
     k8s.custom.add(obj, PLURAL_USER)
     tracked_roles.append("level_user")
     await run_user(ctx, obj)
 
-    obj["spec"]["access"] = [
-        {"dbRef": {"name": db_obj["metadata"]["name"]}, "role": "RO"}
-    ]
+    obj["spec"]["access"] = [{"dbRef": {"name": db_obj["metadata"]["name"]}, "role": "RO"}]
     obj["metadata"]["generation"] = 2
     result, _ = await reconcile_user(ctx, obj)
 
@@ -634,14 +598,10 @@ async def test_changing_access_level_swaps_the_membership(
     assert f"{database}_rw" not in held
 
 
-async def test_owner_access_sets_the_per_database_role(
-    ctx, k8s, provisioned_db, cleanup, pools, endpoint
-) -> None:
+async def test_owner_access_sets_the_per_database_role(ctx, k8s, provisioned_db, cleanup, pools, endpoint) -> None:
     database, db_obj, _ = provisioned_db
     _, tracked_roles = cleanup
-    obj = user_resource(
-        "owner-user", access=[{"dbRef": {"name": db_obj["metadata"]["name"]}, "role": "OWNER"}]
-    )
+    obj = user_resource("owner-user", access=[{"dbRef": {"name": db_obj["metadata"]["name"]}, "role": "OWNER"}])
     k8s.custom.add(obj, PLURAL_USER)
     tracked_roles.append("owner_user")
     result, _ = await reconcile_user(ctx, obj)
@@ -652,14 +612,10 @@ async def test_owner_access_sets_the_per_database_role(
     assert params.get("role") == f"{database}_owner"
 
 
-async def test_removing_owner_access_clears_the_default_role(
-    ctx, k8s, provisioned_db, cleanup, pools, endpoint
-) -> None:
+async def test_removing_owner_access_clears_the_default_role(ctx, k8s, provisioned_db, cleanup, pools, endpoint) -> None:
     database, db_obj, _ = provisioned_db
     _, tracked_roles = cleanup
-    obj = user_resource(
-        "demote-user", access=[{"dbRef": {"name": db_obj["metadata"]["name"]}, "role": "OWNER"}]
-    )
+    obj = user_resource("demote-user", access=[{"dbRef": {"name": db_obj["metadata"]["name"]}, "role": "OWNER"}])
     k8s.custom.add(obj, PLURAL_USER)
     tracked_roles.append("demote_user")
     await run_user(ctx, obj)
@@ -695,12 +651,10 @@ async def test_push_secret_is_created_and_removed(ctx, k8s, provisioned_db, clea
     assert push["apiVersion"] == "external-secrets.io/v1alpha1"
     assert push["spec"]["selector"]["secret"]["name"] == "push-user-pg-credentials"
     assert push["spec"]["deletionPolicy"] == "None"
-    # One bundled write per store, never one entry per key — see README's
+    # One bundled write per store, never one entry per key; see README's
     # "One object, one write".
     assert "data" not in push["spec"]
-    assert [entry["remoteKey"] for entry in push["spec"]["dataTo"]] == [
-        f"prod/{NS}/push-user"
-    ]
+    assert [entry["remoteKey"] for entry in push["spec"]["dataTo"]] == [f"prod/{NS}/push-user"]
 
     # Turning it off removes the PushSecret.
     del obj["spec"]["pushSecret"]
@@ -710,16 +664,12 @@ async def test_push_secret_is_created_and_removed(ctx, k8s, provisioned_db, clea
     assert k8s.custom.get_stored("pushsecrets", NS, "push-user-pg-push") is None
 
 
-async def test_grant_across_instances_is_a_configuration_error(
-    ctx, k8s, provisioned_db, cleanup
-) -> None:
+async def test_grant_across_instances_is_a_configuration_error(ctx, k8s, provisioned_db, cleanup) -> None:
     from pg_operator.errors import ConfigurationError
 
     _, db_obj, _ = provisioned_db
     db_obj["spec"]["instanceRef"] = {"name": "some-other-instance"}
-    obj = user_resource(
-        "cross-user", access=[{"dbRef": {"name": db_obj["metadata"]["name"]}, "role": "RW"}]
-    )
+    obj = user_resource("cross-user", access=[{"dbRef": {"name": db_obj["metadata"]["name"]}, "role": "RW"}])
     k8s.custom.add(obj, PLURAL_USER)
     with pytest.raises(ConfigurationError, match="cannot span instances"):
         await reconcile_user(ctx, obj)
@@ -728,9 +678,7 @@ async def test_grant_across_instances_is_a_configuration_error(
 async def test_namespace_gate_is_enforced(ctx, k8s, cleanup, unique) -> None:
     from pg_operator.errors import ConfigurationError
 
-    instance = await k8s.custom.get_cluster_custom_object(
-        group="", version="", plural=PLURAL_INSTANCE, name=INSTANCE
-    )
+    instance = await k8s.custom.get_cluster_custom_object(group="", version="", plural=PLURAL_INSTANCE, name=INSTANCE)
     instance["spec"]["allowedNamespaces"] = ["other-team"]
     obj = db_resource(f"e2e_gate_{unique}")
     with pytest.raises(ConfigurationError, match="does not permit namespace"):
@@ -740,14 +688,10 @@ async def test_namespace_gate_is_enforced(ctx, k8s, cleanup, unique) -> None:
 # --- teardown --------------------------------------------------------------
 
 
-async def test_user_teardown_retains_by_default(
-    ctx, k8s, provisioned_db, cleanup, pools, endpoint
-) -> None:
+async def test_user_teardown_retains_by_default(ctx, k8s, provisioned_db, cleanup, pools, endpoint) -> None:
     _database, db_obj, _ = provisioned_db
     _, tracked_roles = cleanup
-    obj = user_resource(
-        "retain-user", access=[{"dbRef": {"name": db_obj["metadata"]["name"]}, "role": "RW"}]
-    )
+    obj = user_resource("retain-user", access=[{"dbRef": {"name": db_obj["metadata"]["name"]}, "role": "RW"}])
     k8s.custom.add(obj, PLURAL_USER)
     tracked_roles.append("retain_user")
     await run_user(ctx, obj)
@@ -761,9 +705,7 @@ async def test_user_teardown_retains_by_default(
     assert k8s.core.get(NS, "retain-user-pg-credentials") is not None
 
 
-async def test_user_teardown_drops_everything_under_drop(
-    ctx, k8s, provisioned_db, cleanup, pools, endpoint
-) -> None:
+async def test_user_teardown_drops_everything_under_drop(ctx, k8s, provisioned_db, cleanup, pools, endpoint) -> None:
     database, db_obj, _ = provisioned_db
     obj = user_resource(
         "drop-user",
@@ -785,9 +727,7 @@ async def test_user_teardown_drops_everything_under_drop(
     assert k8s.custom.get_stored("pushsecrets", NS, "drop-user-pg-push") is None
 
 
-async def test_owner_user_waits_when_its_database_is_absent(
-    ctx, k8s, provisioned_db, cleanup, pools, endpoint
-) -> None:
+async def test_owner_user_waits_when_its_database_is_absent(ctx, k8s, provisioned_db, cleanup, pools, endpoint) -> None:
     """An absent database is a pending dependency, not a failure.
 
     A database can be missing at both ends of its life: before its PostgresDB
@@ -887,9 +827,7 @@ async def test_database_teardown_drops_under_drop(ctx, cleanup, unique, pools, e
             assert await pgroles.role_exists(conn, role) is False
 
 
-async def test_database_teardown_terminates_open_sessions(
-    ctx, cleanup, unique, pools, endpoint, settings
-) -> None:
+async def test_database_teardown_terminates_open_sessions(ctx, cleanup, unique, pools, endpoint, settings) -> None:
     """An application holding a connection must not block a DROP policy."""
     name = f"e2e_tk_{unique}"
     obj = db_resource(name, retentionPolicy="DROP")
@@ -911,9 +849,7 @@ async def test_database_teardown_terminates_open_sessions(
 # --- audit follow-ups --------------------------------------------------------
 
 
-async def test_credentials_secret_labels_name_the_postgresuser(
-    ctx, k8s, provisioned_db, cleanup
-) -> None:
+async def test_credentials_secret_labels_name_the_postgresuser(ctx, k8s, provisioned_db, cleanup) -> None:
     """The owner labels must lead back to the resource, not to the role.
 
     They are what makes a Secret written into another namespace traceable, and
@@ -989,10 +925,7 @@ async def test_owner_login_roles_get_default_privileges_when_set_role_is_off(
     async with pools.connection(endpoint, name) as conn:
         owner = await fetch_scalar(
             conn,
-            sql.SQL(
-                "SELECT r.rolname FROM pg_class c JOIN pg_roles r ON r.oid = c.relowner "
-                "WHERE c.relname = 'ledger'"
-            ),
+            sql.SQL("SELECT r.rolname FROM pg_class c JOIN pg_roles r ON r.oid = c.relowner WHERE c.relname = 'ledger'"),
         )
         rw_insert = await fetch_scalar(
             conn,
@@ -1009,9 +942,7 @@ async def test_owner_login_roles_get_default_privileges_when_set_role_is_off(
     assert ro_select is True
 
 
-async def test_retain_teardown_completes_while_the_server_is_unreachable(
-    ctx, k8s, provisioned_db, cleanup, endpoint
-) -> None:
+async def test_retain_teardown_completes_while_the_server_is_unreachable(ctx, k8s, provisioned_db, cleanup, endpoint) -> None:
     """A RETAIN delete touches nothing on the server, so it must not wait for it.
 
     Otherwise deleting a resource whose server is down - or whose credentials
@@ -1019,16 +950,12 @@ async def test_retain_teardown_completes_while_the_server_is_unreachable(
     """
     database, db_obj, _ = provisioned_db
     _, tracked_roles = cleanup
-    user_obj = user_resource(
-        "offline-user", access=[{"dbRef": {"name": db_obj["metadata"]["name"]}, "role": "RO"}]
-    )
+    user_obj = user_resource("offline-user", access=[{"dbRef": {"name": db_obj["metadata"]["name"]}, "role": "RO"}])
     k8s.custom.add(user_obj, PLURAL_USER)
     tracked_roles.append("offline_user")
     await run_user(ctx, user_obj)
 
-    instance = await k8s.custom.get_cluster_custom_object(
-        group="", version="", plural=PLURAL_INSTANCE, name=INSTANCE
-    )
+    instance = await k8s.custom.get_cluster_custom_object(group="", version="", plural=PLURAL_INSTANCE, name=INSTANCE)
     original_port = instance["spec"]["port"]
     instance["spec"]["port"] = 1  # nothing listening
     await k8s.core.delete_namespaced_secret("rds-superuser", OPERATOR_NS)
@@ -1062,9 +989,7 @@ async def test_connection_failure_names_the_real_cause(ctx, k8s) -> None:
     """
     from pg_operator.errors import ConnectionFailure
 
-    instance_obj = await k8s.custom.get_cluster_custom_object(
-        group="", version="", plural=PLURAL_INSTANCE, name=INSTANCE
-    )
+    instance_obj = await k8s.custom.get_cluster_custom_object(group="", version="", plural=PLURAL_INSTANCE, name=INSTANCE)
     instance_obj["spec"]["connectTimeoutSeconds"] = 2
     ctx.invalidate(INSTANCE)
     try:

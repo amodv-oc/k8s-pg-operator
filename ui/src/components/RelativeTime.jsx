@@ -1,5 +1,6 @@
 import { Text, Tooltip } from '@mantine/core'
 
+import { EMPTY } from '../lib/format'
 import { absoluteTime, relativeTime } from '../lib/time'
 
 export function RelativeTime({ value, ...props }) {
@@ -7,7 +8,7 @@ export function RelativeTime({ value, ...props }) {
   if (!relative) {
     return (
       <Text span c="dimmed" {...props}>
-        —
+        {EMPTY}
       </Text>
     )
   }

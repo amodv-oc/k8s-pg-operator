@@ -41,17 +41,13 @@ def generate_password(length: int = 32) -> str:
     return "".join(secrets.choice(_PASSWORD_ALPHABET) for _ in range(length))
 
 
-async def read_secret(
-    k8s: K8sClient, namespace: str, name: str
-) -> dict[str, bytes]:
+async def read_secret(k8s: K8sClient, namespace: str, name: str) -> dict[str, bytes]:
     """Read and base64-decode every key of a Secret."""
     try:
         secret = await k8s.core.read_namespaced_secret(name=name, namespace=namespace)
     except Exception as exc:
         if is_not_found(exc):
-            raise ReferenceNotFound(
-                f"Secret {namespace}/{name} not found"
-            ) from exc
+            raise ReferenceNotFound(f"Secret {namespace}/{name} not found") from exc
         raise
     data: dict[str, bytes] = {}
     for key, value in (secret.data or {}).items():
@@ -61,16 +57,12 @@ async def read_secret(
     return data
 
 
-async def read_secret_key(
-    k8s: K8sClient, namespace: str, name: str, key: str
-) -> bytes:
+async def read_secret_key(k8s: K8sClient, namespace: str, name: str, key: str) -> bytes:
     """Read one key, with an error that names the missing key rather than the Secret."""
     data = await read_secret(k8s, namespace, name)
     if key not in data:
         available = ", ".join(sorted(data)) or "<none>"
-        raise ReferenceNotFound(
-            f"Secret {namespace}/{name} has no key {key!r} (keys present: {available})"
-        )
+        raise ReferenceNotFound(f"Secret {namespace}/{name} has no key {key!r} (keys present: {available})")
     return data[key]
 
 
@@ -85,7 +77,7 @@ def managed_labels(
     """Labels stamped on every object the operator creates.
 
     Owner references cannot cross namespaces, so these labels are what makes a
-    generated Secret traceable — and garbage-collectable — when it lives outside
+    generated Secret traceable, and garbage-collectable, when it lives outside
     its resource's namespace.
     """
     labels = {
@@ -114,7 +106,7 @@ async def apply_secret(
 
     An existing Secret is patched rather than replaced so that keys written by
     other controllers survive, and the patch is skipped entirely when the
-    managed keys already match — which keeps a steady-state reconcile from
+    managed keys already match, which keeps a steady-state reconcile from
     bumping ``resourceVersion`` and re-triggering watchers.
 
     No owner reference is set. Owner references cannot cross namespaces, and a
@@ -144,13 +136,8 @@ async def apply_secret(
 
     current = existing.data or {}
     data_matches = all(current.get(key) == value for key, value in encoded.items())
-    labels_match = all(
-        (existing.metadata.labels or {}).get(key) == value for key, value in labels.items()
-    )
-    annotations_match = all(
-        (existing.metadata.annotations or {}).get(key) == value
-        for key, value in (annotations or {}).items()
-    )
+    labels_match = all((existing.metadata.labels or {}).get(key) == value for key, value in labels.items())
+    annotations_match = all((existing.metadata.annotations or {}).get(key) == value for key, value in (annotations or {}).items())
     if data_matches and labels_match and annotations_match:
         return False, False
 
@@ -201,15 +188,9 @@ def connection_keys(
     if include_uri:
         safe_user = quote(username, safe="")
         safe_password = quote(password, safe="")
-        data["uri"] = (
-            f"postgresql://{safe_user}:{safe_password}@{host}:{port}/{database}"
-            f"?sslmode={ssl_mode}"
-        )
+        data["uri"] = f"postgresql://{safe_user}:{safe_password}@{host}:{port}/{database}?sslmode={ssl_mode}"
         data["jdbcUri"] = (
-            f"jdbc:postgresql://{host}:{port}/{database}"
-            f"?user={safe_user}&password={safe_password}&sslmode={ssl_mode}"
+            f"jdbc:postgresql://{host}:{port}/{database}?user={safe_user}&password={safe_password}&sslmode={ssl_mode}"
         )
-        data["springDatasourceUri"] = (
-            f"jdbc:postgresql://{host}:{port}/{database}"
-        )
+        data["springDatasourceUri"] = f"jdbc:postgresql://{host}:{port}/{database}"
     return data

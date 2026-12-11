@@ -142,9 +142,7 @@ async def test_connection_failure_marks_the_resource_unreachable(cluster: FakeK8
         raise ConnectionFailure("cannot connect to prod:5432/postgres: timeout")
 
     with pytest.raises(kopf.TemporaryError):
-        await run_reconcile(
-            kind="PostgresDB", plural=PLURAL_DATABASE, body=body, logger=_log, reconcile=failing
-        )
+        await run_reconcile(kind="PostgresDB", plural=PLURAL_DATABASE, body=body, logger=_log, reconcile=failing)
 
     stored = cluster.custom.get_stored(PLURAL_DATABASE, "team-a", "orders")
     assert stored is not None
@@ -167,9 +165,7 @@ async def test_a_non_connectivity_failure_keeps_reachable_intact(cluster: FakeK8
         raise ReconcileFailure("GRANT failed")
 
     with pytest.raises(kopf.TemporaryError):
-        await run_reconcile(
-            kind="PostgresDB", plural=PLURAL_DATABASE, body=body, logger=_log, reconcile=failing
-        )
+        await run_reconcile(kind="PostgresDB", plural=PLURAL_DATABASE, body=body, logger=_log, reconcile=failing)
 
     stored = cluster.custom.get_stored(PLURAL_DATABASE, "team-a", "orders")
     assert stored is not None
@@ -192,9 +188,7 @@ async def test_an_exhausted_pool_is_retried_without_marking_the_server_unreachab
         raise PoolExhausted("all 4 connection(s) the operator pools for it are in use")
 
     with pytest.raises(kopf.TemporaryError):
-        await run_reconcile(
-            kind="PostgresDB", plural=PLURAL_DATABASE, body=body, logger=_log, reconcile=failing
-        )
+        await run_reconcile(kind="PostgresDB", plural=PLURAL_DATABASE, body=body, logger=_log, reconcile=failing)
 
     stored = cluster.custom.get_stored(PLURAL_DATABASE, "team-a", "orders")
     assert stored is not None
@@ -220,12 +214,7 @@ async def test_concurrent_passes_over_one_resource_are_serialised(cluster: FakeK
         return "ok", {"phase": "Ready", "conditions": []}
 
     await asyncio.gather(
-        *(
-            run_reconcile(
-                kind="PostgresDB", plural=PLURAL_DATABASE, body=body, logger=_log, reconcile=slow
-            )
-            for _ in range(4)
-        )
+        *(run_reconcile(kind="PostgresDB", plural=PLURAL_DATABASE, body=body, logger=_log, reconcile=slow) for _ in range(4))
     )
     assert peak == 1
 
@@ -290,12 +279,18 @@ def _replication_being_deleted() -> dict[str, Any]:
         "spec": {"source": {"dbRef": {"name": "orders"}}, "target": {"dbRef": {"name": "orders-copy"}}},
         "status": {
             "source": {
-                "instance": "prod", "database": "orders", "publication": "pgop_x",
-                "slot": "pgop_x", "login": "pgop_repl_x",
+                "instance": "prod",
+                "database": "orders",
+                "publication": "pgop_x",
+                "slot": "pgop_x",
+                "login": "pgop_repl_x",
             },
             "target": {
-                "instance": "reporting", "database": "orders_copy", "subscription": "pgop_x",
-                "subscriptionOid": 16400, "systemIdentifier": "7709052924873089057",
+                "instance": "reporting",
+                "database": "orders_copy",
+                "subscription": "pgop_x",
+                "subscriptionOid": 16400,
+                "systemIdentifier": "7709052924873089057",
             },
             "credentialsSecret": {"namespace": "pg-operator", "name": "pgop-repl-x", "generated": True},
             "created": {"publication": True, "login": True, "secret": True, "slot": True, "subscription": True},
@@ -332,9 +327,7 @@ async def test_an_instance_that_exists_but_cannot_be_read_holds_a_replication(cl
 
 def _ready_gauge_labels() -> set[tuple[str, str, str]]:
     return {
-        (s.labels["kind"], s.labels["namespace"], s.labels["name"])
-        for metric in RESOURCE_READY.collect()
-        for s in metric.samples
+        (s.labels["kind"], s.labels["namespace"], s.labels["name"]) for metric in RESOURCE_READY.collect() for s in metric.samples
     }
 
 
@@ -346,18 +339,14 @@ async def test_teardown_forgets_the_resource_gauge(cluster) -> None:
     async def teardown() -> str:
         return "dropped"
 
-    await run_teardown(
-        kind="PostgresDB", body=_db(name="gone"), logger=_log, teardown=teardown
-    )
+    await run_teardown(kind="PostgresDB", body=_db(name="gone"), logger=_log, teardown=teardown)
     assert ("PostgresDB", "team-a", "gone") not in _ready_gauge_labels()
 
 
 async def test_degraded_warns_and_drift_still_warns_alongside(cluster, monkeypatch) -> None:
     """Degraded outranks Drifted as the phase; the drift warning must not go quiet."""
     events: list[tuple[str, str]] = []
-    monkeypatch.setattr(
-        kopf, "event", lambda _body, *, type, reason, message: events.append((reason, message))
-    )
+    monkeypatch.setattr(kopf, "event", lambda _body, *, type, reason, message: events.append((reason, message)))
     body = _db()
     cluster.custom.add(body, PLURAL_DATABASE)
 
@@ -371,9 +360,7 @@ async def test_degraded_warns_and_drift_still_warns_alongside(cluster, monkeypat
             ],
         }
 
-    await run_reconcile(
-        kind="PostgresReplication", plural=PLURAL_DATABASE, body=body, logger=_log, reconcile=degraded
-    )
+    await run_reconcile(kind="PostgresReplication", plural=PLURAL_DATABASE, body=body, logger=_log, reconcile=degraded)
     assert events == [("Degraded", "lag is over"), ("Drifted", "held back")]
 
 
@@ -397,9 +384,7 @@ async def test_adoption_is_announced_once(cluster, monkeypatch, previous, adopte
     from pg_operator.reconcile.database import DatabaseResult
 
     events: list[str] = []
-    monkeypatch.setattr(
-        kopf, "event", lambda _body, *, type, reason, message: events.append(reason)
-    )
+    monkeypatch.setattr(kopf, "event", lambda _body, *, type, reason, message: events.append(reason))
     result = DatabaseResult(
         database="orders",
         roles=GroupRoles(owner="orders_owner", read_write="orders_rw", read_only="orders_ro"),
@@ -426,9 +411,7 @@ def _adopting_handler(monkeypatch, seen: list[dict[str, Any]] | None = None) -> 
     from pg_operator.reconcile.database import DatabaseResult
 
     events: list[str] = []
-    monkeypatch.setattr(
-        kopf, "event", lambda _body, *, type, reason, message: events.append(reason)
-    )
+    monkeypatch.setattr(kopf, "event", lambda _body, *, type, reason, message: events.append(reason))
 
     async def fake_reconcile(_ctx: Any, obj: dict[str, Any]) -> tuple[Any, Any]:
         if seen is not None:

@@ -35,9 +35,7 @@ async def _reconcile(body: kopf.Body, logger: Any) -> str:
         previous = obj["status"] = stored.get("status") or {}
         result, instance = await reconcile_database(ctx, obj)
         status = build_status(result, instance, previous, generation)
-        if result.adopted and not (
-            previous.get("adopted") and previous.get("databaseName") == result.database
-        ):
+        if result.adopted and not (previous.get("adopted") and previous.get("databaseName") == result.database):
             announce.append(result.database)
         return result.message, status
 
@@ -73,7 +71,7 @@ async def reconcile(body: kopf.Body, logger: Any, **_: object) -> str:
     """Full convergence pass.
 
     The same code path handles creation and every later change, so adding a
-    schema or an extension to an existing PostgresDB is applied here — including
+    schema or an extension to an existing PostgresDB is applied here, including
     the grants and default privileges that make it usable by existing users.
     """
     return await _reconcile(body, logger)

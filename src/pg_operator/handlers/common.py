@@ -198,9 +198,7 @@ def _hold_teardown(kind: str, logger: Any, exc: BaseException) -> kopf.Temporary
     return kopf.TemporaryError(str(exc), delay=get_settings().retry_backoff)
 
 
-def _skip_teardown(
-    kind: str, namespace: str | None, name: str, logger: Any, exc: BaseException
-) -> str:
+def _skip_teardown(kind: str, namespace: str | None, name: str, logger: Any, exc: BaseException) -> str:
     TEARDOWN_TOTAL.labels(kind=kind, outcome="skipped").inc()
     _forget_resource_metrics(kind, namespace, name)
     logger.warning("releasing finalizer without cleanup: %s", exc)
@@ -217,9 +215,7 @@ def _forget_resource_metrics(kind: str, namespace: str | None, name: str) -> Non
         RESOURCE_READY.remove(kind, namespace or "-", name)
 
 
-async def _publish_failure(
-    kind: str, plural: str, body: kopf.Body, exc: BaseException
-) -> None:
+async def _publish_failure(kind: str, plural: str, body: kopf.Body, exc: BaseException) -> None:
     """Best-effort status write on the failure path."""
     from .. import status as st
 
@@ -236,9 +232,7 @@ async def _publish_failure(
             st.not_ready("ConnectionFailed", str(exc), generation),
             st.unreachable("ConnectionFailed", str(exc), generation),
         ]
-    conditions = st.merge_conditions(
-        (body.get("status") or {}).get("conditions"), updates
-    )
+    conditions = st.merge_conditions((body.get("status") or {}).get("conditions"), updates)
     payload = {
         "observedGeneration": generation,
         "conditions": conditions,
@@ -246,9 +240,7 @@ async def _publish_failure(
         "lastReconciledAt": st.now(),
     }
     try:
-        await patch_status(
-            context().k8s, plural, str(meta.get("name")), payload, meta.get("namespace")
-        )
+        await patch_status(context().k8s, plural, str(meta.get("name")), payload, meta.get("namespace"))
     except Exception as patch_exc:  # noqa: BLE001 - never mask the original error
         log.warning("could not publish failure status for %s: %s", kind, patch_exc)
 
@@ -261,7 +253,7 @@ async def publish_paused(kind: str, plural: str, body: kopf.Body, logger: Any) -
     """Record that reconciliation is suspended, and touch nothing else.
 
     ``spec.paused`` is an escape hatch for taking the operator out of the loop
-    on one resource — during a manual migration, or to stop a reconcile loop
+    on one resource: during a manual migration, or to stop a reconcile loop
     fighting a human. It must therefore short-circuit before any connection is
     opened, which is why it is handled here rather than inside a reconciler.
     """
@@ -286,9 +278,7 @@ async def publish_paused(kind: str, plural: str, body: kopf.Body, logger: Any) -
         "conditions": conditions,
         "phase": st.phase_from_conditions(conditions),
     }
-    await patch_status(
-        context().k8s, plural, str(meta.get("name")), payload, meta.get("namespace")
-    )
+    await patch_status(context().k8s, plural, str(meta.get("name")), payload, meta.get("namespace"))
     RESOURCE_READY.labels(kind, meta.get("namespace") or "-", str(meta.get("name"))).set(0)
     logger.info("paused; skipping reconciliation")
     return "paused"

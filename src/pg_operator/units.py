@@ -42,10 +42,7 @@ def parse_quantity(value: int | str) -> int:
         return value
     match = _QUANTITY.match(value)
     if match is None:
-        raise ValueError(
-            f"quantity {value!r} is not a number with an optional suffix "
-            "(Ki, Mi, Gi, Ti, Pi, k, M, G, T, P)"
-        )
+        raise ValueError(f"quantity {value!r} is not a number with an optional suffix (Ki, Mi, Gi, Ti, Pi, k, M, G, T, P)")
     suffix = match.group(2) or ""
     number = value[: len(value) - len(suffix)]
     try:
@@ -59,9 +56,7 @@ def parse_duration(value: str) -> int:
     """Seconds in a duration such as ``10m``, ``90s`` or ``1h30m``."""
     match = _DURATION.match(value)
     if not value or match is None:
-        raise ValueError(
-            f"duration {value!r} must be hours, minutes and/or seconds, e.g. 10m or 1h30m"
-        )
+        raise ValueError(f"duration {value!r} must be hours, minutes and/or seconds, e.g. 10m or 1h30m")
     hours, minutes, seconds = (int(part[:-1]) if part else 0 for part in match.groups())
     return hours * 3600 + minutes * 60 + seconds
 

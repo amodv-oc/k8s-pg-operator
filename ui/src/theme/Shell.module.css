@@ -1,0 +1,69 @@
+/* The application shell's pieces: containers, nav links, the burger, avatars.
+   Like the other modules here these rules are unlayered, so they win over
+   Mantine's `@layer mantine` without !important. */
+
+/* ---- Container: page widths from the column tokens. Mantine's lg (1140px)
+   and xs are left alone; Runway has no column between 720 and 1440. ---- */
+
+.container {
+  --container-size-sm: var(--column-md);
+  --container-size-md: var(--column-lg);
+  --container-size-xl: var(--column-xl);
+}
+
+/* ---- NavLink: the vertical nav (the phone menu). Selected is the same tint
+   the header pill uses; hover is a quiet wash, not Mantine's gray ramp. ---- */
+
+.navLink {
+  border-radius: var(--radius-control);
+  transition: var(--transition-button);
+}
+
+.navLink:where(:not([data-active], [aria-current='page'])) {
+  color: var(--text-body);
+}
+
+@media (hover: hover) {
+  .navLink:where(:not([data-active], [aria-current='page'])):hover {
+    background-color: var(--surface-quiet);
+  }
+}
+
+@media (hover: none) {
+  .navLink:where(:not([data-active], [aria-current='page'])):active {
+    background-color: var(--surface-quiet);
+  }
+}
+
+.navLinkLabel {
+  font: var(--weight-regular) var(--text-3) / 1.4 var(--font-sans);
+  letter-spacing: var(--tracking-normal);
+}
+
+.navLink:where([data-active], [aria-current='page']) .navLinkLabel {
+  font-weight: var(--weight-semibold);
+}
+
+.navLinkSection {
+  color: inherit;
+}
+
+/* ---- Burger: body ink, so it flips with the theme like everything else. ---- */
+
+.burger {
+  --burger-color: var(--text-body);
+
+  border-radius: var(--radius-control);
+}
+
+/* ---- Avatar: initials on the selected tint, as components/Avatar drew them. ---- */
+
+.avatarPlaceholder {
+  background: var(--surface-selected);
+  color: var(--text-accent);
+  border: 0;
+  font-family: var(--font-sans);
+  font-weight: var(--weight-bold);
+  font-size: calc(var(--avatar-size) * 0.47);
+  line-height: 1;
+}

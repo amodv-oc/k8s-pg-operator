@@ -54,9 +54,7 @@ _SHIM = Path(__file__).resolve().parents[1] / "hack" / "rds-replication-shim.sql
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    config.addinivalue_line(
-        "markers", "replication: needs the two-server harness from `make test-setup`"
-    )
+    config.addinivalue_line("markers", "replication: needs the two-server harness from `make test-setup`")
 
 
 def _dsn() -> str | None:
@@ -75,9 +73,7 @@ requires_replication_harness = pytest.mark.skipif(
 
 
 def _parse_dsn(dsn: str) -> dict[str, str]:
-    return dict(
-        part.split("=", 1) for part in dsn.split() if "=" in part
-    )
+    return dict(part.split("=", 1) for part in dsn.split() if "=" in part)
 
 
 def _endpoint_from(dsn: str, instance: str) -> Endpoint:
@@ -187,13 +183,11 @@ async def conn(pools: PoolRegistry, endpoint: Endpoint):
         yield connection
 
 
-async def drop_database_hard(
-    pools: PoolRegistry, endpoint: Endpoint, name: str, attempts: int = 6
-) -> None:
+async def drop_database_hard(pools: PoolRegistry, endpoint: Endpoint, name: str, attempts: int = 6) -> None:
     """Remove a test database, retrying while sessions are still going away.
 
     Closing a client pool returns once the sockets are closed, but the server
-    backend can take a moment to exit — and a backend that appears after the
+    backend can take a moment to exit, and a backend that appears after the
     session snapshot cannot be signalled without membership in its role. That
     race is a test-harness concern (in production the finalizer simply retries),
     so it is absorbed here rather than left to flake.
@@ -227,9 +221,7 @@ async def drop_database_hard(
     raise AssertionError(f"could not drop test database {name}: {last}")
 
 
-async def drop_roles_hard(
-    pools: PoolRegistry, endpoint: Endpoint, names: list[str]
-) -> None:
+async def drop_roles_hard(pools: PoolRegistry, endpoint: Endpoint, names: list[str]) -> None:
     """Remove test roles, taking the privileges needed to evict their sessions."""
     from pg_operator.postgres import roles as pgroles
     from pg_operator.postgres.server import describe_server
@@ -240,9 +232,7 @@ async def drop_roles_hard(
             if not await pgroles.role_exists(conn, name):
                 continue
             with contextlib.suppress(Exception):
-                await pgroles.ensure_self_membership(
-                    conn, name, per_grant_options=server.supports_per_grant_options
-                )
+                await pgroles.ensure_self_membership(conn, name, per_grant_options=server.supports_per_grant_options)
             with contextlib.suppress(Exception):
                 await pgroles.terminate_role_sessions(conn, name)
             await pgroles.revoke_all_memberships(conn, name)

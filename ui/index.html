@@ -7,15 +7,31 @@
     <meta name="robots" content="noindex, nofollow" />
     <title>pg-operator</title>
 
-    <!-- Three faces, three contexts: Manrope carries every surface, IBM Plex
-         Mono every identifier read back off a server, and Lora only the
-         overview headline. -->
+    <!-- The design system's two faces: Bricolage Grotesque for every surface,
+         Faster One for the wordmark and nothing else. Identifiers use the
+         platform's monospace, so there is no third. -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Lora:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Faster+One&display=swap"
       rel="stylesheet"
     />
+
+    <!-- Resolve the colour scheme before the first paint, so a dark-mode
+         reader never sees a flash of paper. MantineProvider reads the same
+         key and keeps the attribute current from then on. -->
+    <script>
+      ;(function () {
+        var choice = 'auto'
+        try {
+          choice = localStorage.getItem('mantine-color-scheme-value') || 'auto'
+        } catch (e) {}
+        var dark =
+          choice === 'dark' ||
+          (choice !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.setAttribute('data-mantine-color-scheme', dark ? 'dark' : 'light')
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

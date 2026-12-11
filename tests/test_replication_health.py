@@ -20,8 +20,11 @@ LIMITS = AlertingSpec.model_validate({"maxLag": 1000, "maxRetainedWal": 10_000, 
 
 SLOT = SlotHealth(active=True, wal_status="reserved", safe_wal_size=None, lag_bytes=10, retained_bytes=100)
 SUBSCRIPTION = SubscriptionHealth(
-    worker_running=True, last_message_at="2026-10-21T11:59:58Z",
-    apply_error_count=0, sync_error_count=0, conflicts={},
+    worker_running=True,
+    last_message_at="2026-10-21T11:59:58Z",
+    apply_error_count=0,
+    sync_error_count=0,
+    conflicts={},
 )
 
 
@@ -32,8 +35,12 @@ def judge(
     **options: Any,
 ):
     settings: dict[str, Any] = {
-        "previous": {}, "previous_state": None, "enabled": True,
-        "alerting": LIMITS, "suspects": [], "now": NOW,
+        "previous": {},
+        "previous_state": None,
+        "enabled": True,
+        "alerting": LIMITS,
+        "suspects": [],
+        "now": NOW,
     }
     settings.update(options)
     return assess(Observation(slot, subscription, tables or {"public.a": "r"}), **settings)

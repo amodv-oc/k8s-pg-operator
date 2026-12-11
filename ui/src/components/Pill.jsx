@@ -1,30 +1,32 @@
 import { Badge, Tooltip } from '@mantine/core'
 
+import { mark } from '../lib/marks'
+import classes from './Pill.module.css'
+
 /**
- * A toned pill.
+ * A toned pill: the design system's StatusPill, on Mantine's Badge.
  *
- * Every status the console shows — a phase, a condition, an access level, a
- * schema's standing, a retention policy — is one of these, and the tone is the
- * only thing that varies. The colours come from the `--pgop-tone-*` variables
- * rather than from a Mantine palette shade, because each tone is an explicit
- * background/foreground pair per colour scheme rather than one hue at two
- * opacities: the dark scheme restates them as translucency over green.
+ * Every status the console shows - a phase, a condition, an access level, a
+ * schema's standing, a retention policy - is one of these, and the tone is the
+ * only thing that varies. lib/marks.js turns the tone into a wash, an ink and,
+ * for a status, a glyph, so a phase never rests on colour alone. `glyph={false}`
+ * leaves the glyph off where the word already stands alone.
  *
  * `outline` is for the quiet cases that should register as chrome rather than
- * as status — a retention default, a Secret key, a grant read back verbatim.
+ * as status - a retention default, a Secret key, a grant read back verbatim.
  */
-export function Pill({ tone = 'Unknown', label, message, variant = 'light', style, ...props }) {
-  const fg = `var(--pgop-tone-${tone}-fg)`
-  const tint =
-    variant === 'outline'
-      ? { background: 'transparent', color: fg, border: `1px solid ${fg}` }
-      : { background: `var(--pgop-tone-${tone}-bg)`, color: fg, border: 'none' }
+export function Pill({ tone = 'Unknown', label, message, variant = 'light', glyph = true, ...props }) {
+  const { color, icon: Icon, weight } = mark(tone)
 
   const pill = (
-    // The caller's own style merges *over* the tone rather than replacing it:
-    // spreading props last would let a single `style={{ cursor }}` silently
-    // strip the colours this component exists to apply.
-    <Badge variant="default" style={{ ...tint, ...style }} {...props}>
+    <Badge
+      component="span"
+      color={color}
+      variant={variant}
+      className={classes.pill}
+      leftSection={glyph && Icon ? <Icon size={12} weight={weight} aria-hidden="true" /> : null}
+      {...props}
+    >
       {label}
     </Badge>
   )
@@ -32,7 +34,7 @@ export function Pill({ tone = 'Unknown', label, message, variant = 'light', styl
   // The message is the condition that explains the status, which for anything
   // other than Ready is the only thing worth reading.
   return message ? (
-    <Tooltip label={message} multiline maw={420}>
+    <Tooltip label={message} maw={420}>
       {pill}
     </Tooltip>
   ) : (
@@ -50,6 +52,7 @@ export function AdoptedPill({ adoptedAt }) {
     <Pill
       tone="Paused"
       variant="outline"
+      glyph={false}
       label="adopted"
       message={`Already existed${adoptedAt ? ` (adopted ${adoptedAt})` : ''}: converged additively - its owner, PUBLIC's privileges and existing settings are kept - and never dropped, whatever retentionPolicy says.`}
     />

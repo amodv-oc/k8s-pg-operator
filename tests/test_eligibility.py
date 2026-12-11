@@ -180,9 +180,7 @@ def test_pg18_refuses_a_full_identity_with_a_generated_column() -> None:
 
 
 def test_pg18_refuses_an_identity_index_over_a_generated_column() -> None:
-    keyed_on_generated = source(
-        columns=GENERATED, identity=frozenset({"id", "total"}), generated=frozenset({"total"})
-    )
+    keyed_on_generated = source(columns=GENERATED, identity=frozenset({"id", "total"}), generated=frozenset({"total"}))
     verdict = judge(candidate(), keyed_on_generated, source_major_version=18)
     assert reasons(verdict) == [el.GENERATED_COLUMN_IN_IDENTITY]
     # A generated column outside the key is no concern of the identity's.
@@ -192,9 +190,7 @@ def test_pg18_refuses_an_identity_index_over_a_generated_column() -> None:
 
 def test_pg18_generated_identity_with_a_column_list_is_reported_once() -> None:
     """With a column list the server checks coverage instead - one reason, not two."""
-    keyed_on_generated = source(
-        columns=GENERATED, identity=frozenset({"id", "total"}), generated=frozenset({"total"})
-    )
+    keyed_on_generated = source(columns=GENERATED, identity=frozenset({"id", "total"}), generated=frozenset({"total"}))
     verdict = judge(candidate(columns=("id", "region")), keyed_on_generated, source_major_version=18)
     assert reasons(verdict) == [el.COLUMN_LIST_MISSES_IDENTITY]
 
@@ -386,7 +382,9 @@ def test_a_partition_the_target_lacks_keeps_the_table_and_blocks_the_refresh() -
     old, new = source("readings_2026", is_partition=True), source("readings_2027", is_partition=True)
     root = source("readings", kind="p", leaves=(old, new))
     verdict = judge(
-        candidate("readings"), root, targets=[target("readings_2026")],
+        candidate("readings"),
+        root,
+        targets=[target("readings_2026")],
         subscribed=frozenset({"public.readings_2026"}),
     )
     assert reasons(verdict) == [el.TARGET_TABLE_MISSING]
@@ -399,7 +397,8 @@ def test_a_carried_partition_with_a_problem_does_not_block_the_refresh() -> None
     old, new = source("readings_2026", is_partition=True), source("readings_2027", is_partition=True)
     root = source("readings", kind="p", leaves=(old, new))
     verdict = judge(
-        candidate("readings"), root,
+        candidate("readings"),
+        root,
         targets=[target("readings_2026", identity=None), target("readings_2027")],
         subscribed=frozenset({"public.readings_2026"}),
     )
@@ -485,13 +484,9 @@ def test_a_full_root_over_keyed_leaves_may_take_a_column_list() -> None:
 def test_a_filter_on_a_partitioned_table_needs_publish_via_root() -> None:
     """Without it each leaf is published unfiltered: every row would flow, silently."""
     root = partitioned(leaf("events_2025"))
-    verdict = judge(
-        candidate("events", row_filter=filter_on("id")), root, targets=[target("events_2025")]
-    )
+    verdict = judge(candidate("events", row_filter=filter_on("id")), root, targets=[target("events_2025")])
     assert el.FILTER_IGNORED_WITHOUT_ROOT in reasons(verdict)
-    assert judge(
-        candidate("events", row_filter=filter_on("id")), root, targets=[target("events")], via_root=True
-    ).publishable
+    assert judge(candidate("events", row_filter=filter_on("id")), root, targets=[target("events")], via_root=True).publishable
 
 
 # --- candidates --------------------------------------------------------------------

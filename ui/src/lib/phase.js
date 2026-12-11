@@ -4,7 +4,7 @@
  * Colour is expressed as a *tone* rather than a palette shade. A tone names a
  * background and foreground pair defined in `theme/global.css` for both colour
  * schemes, which is what lets one phase read identically as a table cell, a
- * summary chip, a condition row and a page heading — and lets the dark scheme
+ * summary chip, a condition row and a page heading, and lets the dark scheme
  * restate the pair as translucency over green instead of re-deriving it.
  */
 

@@ -1,23 +1,15 @@
-import { Box } from '@mantine/core'
+import { Container } from '@mantine/core'
+
+import classes from './Page.module.css'
 
 /**
- * The content container.
- *
- * The shell itself is unpadded so the overview's band can run edge to edge, so
- * every page supplies this instead: one measure, one gutter, and enough room
- * at the bottom that the floating refresh button never covers the last row.
+ * The one page-width wrapper, Runway's PageContainer: 1440px wide, gutters of
+ * 16px on a phone, 24px from `sm` and 40px from `lg`.
  */
 export function Page({ children, ...props }) {
   return (
-    <Box
-      maw={1440}
-      mx="auto"
-      px={{ base: 'md', sm: 'lg', md: '2xl' }}
-      pt={{ base: 'lg', md: '2xl' }}
-      pb={96}
-      {...props}
-    >
+    <Container size="xl" className={classes.root} {...props}>
       {children}
-    </Box>
+    </Container>
   )
 }

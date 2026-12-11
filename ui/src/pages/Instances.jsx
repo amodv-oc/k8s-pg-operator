@@ -11,6 +11,7 @@ import { PhaseBadge } from '../components/PhaseBadge'
 import { RelativeTime } from '../components/RelativeTime'
 import { TableSkeleton } from '../components/TableSkeleton'
 import { useFilters } from '../lib/filters'
+import { EMPTY } from '../lib/format'
 import { COUNTS } from '../lib/phase'
 import { useInstances } from '../lib/queries'
 
@@ -52,8 +53,8 @@ export function Instances() {
           />
         )}
         {rows.length > 0 && (
-          <Table.ScrollContainer minWidth={980} type="native">
-            <Table fz="sm">
+          <Table.ScrollContainer minWidth={1120} type="native">
+            <Table>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Name</Table.Th>
@@ -71,7 +72,7 @@ export function Instances() {
                 {rows.map((instance) => (
                   <Table.Tr key={instance.name}>
                     <Table.Td>
-                      <Anchor component={Link} to={`/instances/${instance.name}`} fw={600}>
+                      <Anchor component={Link} to={`/instances/${instance.name}`} fw={600} className="pgop-nowrap">
                         {instance.name}
                       </Anchor>
                     </Table.Td>
@@ -80,17 +81,17 @@ export function Instances() {
                     </Table.Td>
                     <Table.Td>
                       <Text fz="xs" ff="monospace" c="dimmed" className="pgop-wrap">
-                        {instance.endpoint ?? '—'}
+                        {instance.endpoint ?? EMPTY}
                       </Text>
                     </Table.Td>
-                    <Table.Td className="pgop-numeric">{instance.server_version ?? '—'}</Table.Td>
+                    <Table.Td className="pgop-numeric">{instance.server_version ?? EMPTY}</Table.Td>
                     <Table.Td>
                       <Text fz="xs" ff="monospace" c="dimmed">
-                        {instance.managing_role ?? '—'}
+                        {instance.managing_role ?? EMPTY}
                       </Text>
                     </Table.Td>
                     <Table.Td>
-                      <Code fz="xs">{instance.ssl_mode ?? '—'}</Code>
+                      <Code fz="xs">{instance.ssl_mode ?? EMPTY}</Code>
                     </Table.Td>
                     <Table.Td className="pgop-numeric">{instance.databases}</Table.Td>
                     <Table.Td className="pgop-numeric">{instance.users}</Table.Td>

@@ -1,0 +1,85 @@
+/* Layer order first: anything layered loses to anything unlayered, and later
+   layers beat earlier ones. So the element defaults sit underneath Mantine's
+   component styles (a global `a { color }` must not recolour a link-styled
+   Mantine button), while the tokens below and every CSS module stay unlayered
+   and win over both without `!important`. The same order as Runway's. */
+@layer pgop-base, mantine;
+
+@import '@mantine/core/styles.layer.css';
+
+@import './tokens/colors.css';
+@import './tokens/charts.css';
+@import './tokens/typography.css';
+@import './tokens/spacing.css';
+@import './tokens/radius.css';
+@import './tokens/elevation.css';
+@import './tokens/motion.css';
+@import './tokens/interaction.css';
+@import './tokens/dark.css'; /* last: it overrides the light values above */
+
+@layer pgop-base {
+  body {
+    margin: 0;
+    background: var(--surface-page);
+    color: var(--text-body);
+    font: var(--type-body);
+    letter-spacing: var(--tracking-normal);
+    -webkit-font-smoothing: antialiased;
+    text-wrap: pretty;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    margin: 0;
+    letter-spacing: var(--tracking-normal);
+  }
+
+  p {
+    margin: 0;
+  }
+
+  a {
+    color: var(--link-color);
+    text-decoration: none;
+    transition: var(--transition-button);
+  }
+
+  a:hover {
+    color: var(--link-color-hover);
+  }
+
+  button {
+    font-family: inherit;
+    letter-spacing: var(--tracking-normal);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* ------------------------------------------------------------------------
+   Utilities
+   ------------------------------------------------------------------------ */
+
+/* Anything that lines up in a column. */
+.pgop-numeric {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Long identifiers - endpoints, role names, SQL fragments in a message - must
+   wrap inside a table cell rather than widening the table. */
+.pgop-wrap {
+  overflow-wrap: anywhere;
+}
+
+/* A resource's name in a list's first column: one line, always. The table
+   scrolls sideways instead of breaking `orders-api` at its hyphen. */
+.pgop-nowrap {
+  white-space: nowrap;
+}

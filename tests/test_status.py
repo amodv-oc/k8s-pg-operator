@@ -9,9 +9,7 @@ from pg_operator import status as st
 
 
 def test_conditions_render_in_a_stable_order() -> None:
-    merged = st.merge_conditions(
-        [], [st.no_drift(1), st.ready("ok", 1), st.synced("ok", 1), st.reachable("pg", 1)]
-    )
+    merged = st.merge_conditions([], [st.no_drift(1), st.ready("ok", 1), st.synced("ok", 1), st.reachable("pg", 1)])
     assert [entry["type"] for entry in merged] == [
         "Ready",
         "Reachable",
@@ -55,9 +53,7 @@ def test_phase_ready() -> None:
 
 def test_phase_drifted_takes_precedence_over_ready() -> None:
     """A retained orphan is still a working resource, but must be visible."""
-    conditions = st.merge_conditions(
-        [], [st.ready("ok", 1), st.drifted("schema audit retained", 1)]
-    )
+    conditions = st.merge_conditions([], [st.ready("ok", 1), st.drifted("schema audit retained", 1)])
     assert st.phase_from_conditions(conditions) == "Drifted"
 
 
@@ -73,9 +69,7 @@ def test_phase_unreachable_when_the_server_is_down() -> None:
 
 
 def test_phase_failed_for_a_non_connectivity_failure() -> None:
-    conditions = st.merge_conditions(
-        [], [st.reachable("pg 16", 1), st.not_ready("ConfigurationError", "bad spec", 1)]
-    )
+    conditions = st.merge_conditions([], [st.reachable("pg 16", 1), st.not_ready("ConfigurationError", "bad spec", 1)])
     assert st.phase_from_conditions(conditions) == "Failed"
 
 
@@ -167,9 +161,7 @@ def test_unowned_schema_names_itself() -> None:
 
 def test_several_causes_collapse_to_multiple_issues() -> None:
     """Each cause must survive into the message, not be hidden by the first."""
-    conditions = _by_type(
-        _db_status(unowned_schemas=["public"], denied_parameters=["parameter x denied"])
-    )
+    conditions = _by_type(_db_status(unowned_schemas=["public"], denied_parameters=["parameter x denied"]))
     assert conditions["Drifted"]["reason"] == "MultipleIssues"
     assert conditions["Synced"]["reason"] == "MultipleIssues"
     assert "public" in conditions["Synced"]["message"]

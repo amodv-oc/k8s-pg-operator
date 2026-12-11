@@ -1,0 +1,76 @@
+/* Buttons and icon buttons. Colours come from variants.js; this file holds the
+   metrics the hand-built ds/Button had, and the states it lacked. */
+
+.button {
+  --button-height-xs: 28px;
+  --button-height-sm: 32px;
+  --button-height-md: 34px;
+  --button-height-lg: 48px;
+  --button-padding-x-xs: 12px;
+  --button-padding-x-sm: 16px;
+  --button-padding-x-md: 16px;
+  --button-padding-x-lg: 32px;
+
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-normal);
+  line-height: var(--leading-compact);
+  transition: var(--transition-button);
+}
+
+/* A disabled control keeps its variant and fades, as ds/Button did, rather than
+   turning into Mantine's grey slab: the reader should still see what it would
+   have done. A loading one keeps full strength. */
+.button:where(:disabled:not([data-loading]), [data-disabled]:not([data-loading])) {
+  background: var(--button-bg);
+  color: var(--button-color);
+  border: var(--button-bd);
+  opacity: 0.4;
+}
+
+.actionIcon {
+  --ai-size-xs: 24px;
+  --ai-size-sm: 28px;
+  --ai-size-md: 32px;
+  --ai-size-lg: 36px;
+  --ai-size-input-md: 42px;
+
+  transition: var(--transition-button);
+}
+
+.actionIcon:where(:disabled:not([data-loading]), [data-disabled]:not([data-loading])) {
+  background: var(--ai-bg);
+  color: var(--ai-color);
+  border: var(--ai-bd);
+  opacity: 0.4;
+}
+
+/* Fingers are not cursors: on a touch screen no control is shorter than 40px. */
+@media (pointer: coarse) {
+  .button {
+    min-height: 40px;
+  }
+
+  .actionIcon {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+
+/* ---- Global classes the theme hands to every interactive component ---- */
+
+/* The press feel ds/Button had. */
+.active:active {
+  transform: scale(var(--button-active-scale));
+}
+
+fieldset:disabled .active:active,
+.active:where(:disabled, [data-disabled], [data-loading]):active {
+  transform: none;
+}
+
+/* The ring the global :focus-visible rule draws, so Mantine controls and
+   hand-built ones focus identically. */
+.focus:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

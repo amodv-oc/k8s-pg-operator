@@ -2,7 +2,7 @@
 
 PostgreSQL stores per-database and per-role settings as ``name=value`` strings,
 quoting the value when it contains characters that would otherwise be ambiguous
-— a comma, whitespace, a quote. ``ALTER DATABASE x SET search_path TO 'a, b'``
+(a comma, whitespace, a quote). ``ALTER DATABASE x SET search_path TO 'a, b'``
 comes back as ``search_path="a, b"``.
 
 Comparing the raw stored form against the spec would therefore never match for

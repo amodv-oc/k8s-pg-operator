@@ -5,21 +5,21 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What this is
 
 A Kubernetes operator that manages databases, roles and grants on **external**
-PostgreSQL servers (typically Amazon RDS) — it does not run PostgreSQL itself.
+PostgreSQL servers (typically Amazon RDS); it does not run PostgreSQL itself.
 Four CRDs: `PostgresInstance` (cluster-scoped: a server + superuser
 credentials), `PostgresDB` (namespaced: a database, its schemas/extensions/group
 roles), `PostgresUser` (namespaced: a login role and its access), and
 `PostgresReplication` (namespaced: one-way logical replication between two
-PostgresDBs on different instances — designed in `docs/design/replication.md`).
+PostgresDBs on different instances, designed in `docs/design/replication.md`).
 The reconciler, a read-only FastAPI state API, and a React dashboard run as
 three containers in one pod. Full architecture, the access model, and every CRD
-field are documented in `README.md` — read it before making non-trivial
+field are documented in `README.md`; read it before making non-trivial
 changes; this file only covers what you need to build, test, and navigate.
 
 ## Commands
 
 ```bash
-uv sync --extra dev                  # install (uv only — see below)
+uv sync --extra dev                  # install (uv only; see below)
 
 uv run ruff check src tests          # lint
 uv run mypy src/pg_operator          # types
@@ -33,7 +33,7 @@ make ui-check                        # ESLint + production build for ui/
 make check                           # everything CI runs (lint, typecheck, test, chart-lint, ui-check)
 ```
 
-Never use `pip` in this repo — always `uv` (`uv sync`, `uv add`, `uv run ...`),
+Never use `pip` in this repo: always `uv` (`uv sync`, `uv add`, `uv run ...`),
 even if dependency resolution fails; work through the failure with uv rather
 than falling back to pip.
 
@@ -44,8 +44,8 @@ actually proved, and it's how most RDS-specific bugs were found. It needs a
 live PostgreSQL reachable via `PGOP_TEST_DSN`, connected as a role that mirrors
 the RDS master user: a member of `rds_superuser` with `CREATEDB`/`CREATEROLE`,
 **not** a true superuser. Testing as an actual superuser (e.g. the `postgres`
-role) hides an entire class of bugs — missing `INHERIT`/`SET` grants, silent
-`GRANT`/`REVOKE` warnings, `DROP DATABASE ... WITH (FORCE)` failures — that only
+role) hides an entire class of bugs (missing `INHERIT`/`SET` grants, silent
+`GRANT`/`REVOKE` warnings, `DROP DATABASE ... WITH (FORCE)` failures) that only
 surface under RDS's real constraint. Always test as a non-superuser, matching
 production.
 
@@ -56,7 +56,7 @@ make test-teardown
 make test-setup PG_IMAGE=postgres:18-alpine PG_TARGET_IMAGE=postgres:16-alpine
 ```
 
-CI runs the matrix against PostgreSQL 14/15/16/17/18 — they take different
+CI runs the matrix against PostgreSQL 14/15/16/17/18: they take different
 code paths (per-grant `INHERIT`/`SET` options arrive in 16, `pg_database_owner`
 ownership of `public` in 15, `GRANT ... ON PARAMETER` in 15).
 
@@ -83,7 +83,7 @@ make local-api      # port-forward the API to localhost:8000 (pair with `make ui
 make local-down
 ```
 
-**Some bugs only show up on a live cluster** — things the fake Kubernetes API
+**Some bugs only show up on a live cluster**: things the fake Kubernetes API
 in `tests/fakes.py` and the unit/integration suites cannot catch: real kopf
 timer/retry scheduling, real CRD admission (CEL validation rules, defaulting),
 RBAC actually denying an API call, multi-container pod networking (the UI's
@@ -94,9 +94,14 @@ registration/timers, or the pod's container topology, verify it with
 
 ### Working on the dashboard (`ui/`)
 
-Plain JavaScript (no TypeScript), React on Mantine 9, themed from Tailwind's
-design tokens folded into Mantine's palette — no Tailwind dependency, no
-webfont, no external requests from the page at all. There is deliberately no
+Plain JavaScript (no TypeScript), React on Mantine 9, wearing the
+SmartyGrants DevOps design system exactly as Runway does: `src/theme/tokens/`
+is a copy of `runway/resources/css/tokens/`, and the Mantine theme beside it is
+Runway's `ds/theme/`, pointing every value at a `var(--…)` token so dark mode
+flips in `tokens/dark.css` alone. Change a token in Runway first and copy it
+across; write no colour outside `tokens/`. Icons are Phosphor only; the fonts
+(Bricolage Grotesque, Faster One for the wordmark) load from Google Fonts,
+the page's only external request. There is deliberately no
 test runner in `ui/`; correctness is enforced by ESLint, the production build,
 and `make ui-image-check` (see below). Don't add one unless asked.
 
@@ -108,14 +113,14 @@ make ui-dev       # shell 2: http://localhost:5173, hot reload, proxies like ngi
 `make ui-image-check` builds the dashboard image and runs it under the pod's
 actual constraints (`--read-only --user 65532:65532`), asserting nginx comes
 up, the SPA fallback serves deep links, a missing asset still 404s, and `/api`
-proxies correctly — the one thing about this container that can't be verified
+proxies correctly: the one thing about this container that can't be verified
 any other way.
 
 ## Architecture
 
 ### Reconciliation model
 
-Every reconcile — create, update, resume, or the periodic timer — runs the
+Every reconcile (create, update, resume, or the periodic timer) runs the
 *same* convergence code: make the live server match the spec, full stop. There
 is no separate "initial create" path. Steady state must be a genuine no-op (no
 statements, no status churn), which is asserted directly in tests.
@@ -134,7 +139,7 @@ naming.py          Kubernetes name -> PostgreSQL identifier
 status.py          metav1.Condition helpers
 postgres/
   connection.py    fingerprint-keyed connection pools; a rotated Secret retires the pool
-  sql.py           SQL composition helpers — nothing is ever string-interpolated
+  sql.py           SQL composition helpers; nothing is ever string-interpolated
   server.py        version and effective-privilege detection
   roles.py         group roles, login roles, membership, teardown
   database.py      databases, schemas, extensions, parameters
@@ -143,7 +148,7 @@ postgres/
   replication.py   logical-replication readiness of a server
   publication.py   source/target catalog facts; publication DDL
   subscription.py  subscriptions, slots (created from the source, never by
-                   CREATE SUBSCRIPTION — see the design doc), their health
+                   CREATE SUBSCRIPTION; see the design doc), their health
   filters.py       row-filter DSL → SQL
 k8s/               client, cross-namespace Secrets, PushSecret, CR access
 reconcile/         convergence + teardown per kind (context.py holds the shared
@@ -152,7 +157,7 @@ reconcile/         convergence + teardown per kind (context.py holds the shared
 handlers/          kopf registration; every handler funnels through
                    handlers/common.py's run_reconcile for uniform retry
                    mapping, status writes and metrics
-api/               read-only FastAPI state API — projects CR status, holds no
+api/               read-only FastAPI state API: projects CR status, holds no
                    state of its own, never touches PostgreSQL directly
 ```
 
@@ -168,7 +173,7 @@ changes), while an unreachable server or a failed statement is **temporary**
   Names are validated at CRD admission and again in `models.py`. Any new SQL
   composition must go through `postgres/sql.py`'s helpers, not raw f-strings.
 - **RDS's master user is not a superuser** (member of `rds_superuser`, with
-  `CREATEDB`/`CREATEROLE` only). This shapes real code paths — see README's
+  `CREATEDB`/`CREATEROLE` only). This shapes real code paths; see README's
   "RDS specifics" section for the concrete consequences (role `SET`/`INHERIT`
   grants, `ALTER ROLE` no-op behaviour, `DROP OWNED BY`, `DROP DATABASE ...
   FORCE`, unreadable `pg_authid`). Any change touching roles, ownership, or
@@ -177,12 +182,12 @@ changes), while an unreachable server or a failed statement is **temporary**
 - **PostgreSQL warns rather than errors** on an under-privileged `GRANT`/
   `REVOKE`. Every connection installs a notice handler that logs server
   warnings, and `status.schemaGrants` reports privileges read back from the
-  server — never assume a `GRANT` succeeded just because it didn't raise.
+  server; never assume a `GRANT` succeeded just because it didn't raise.
 
 ### Deliberate omissions
 
 README's "Design decisions" section records choices that look like gaps but
-aren't — most notably: no scheduled password rotation (the operator self-heals
+aren't. Most notably: no scheduled password rotation (the operator self-heals
 a deleted credentials Secret instead; real rotation needs an explicit,
 auditable trigger and is the next increment), generated Secrets carry no owner
 reference (owner refs can't cross namespaces, and `RETAIN` must leave a working

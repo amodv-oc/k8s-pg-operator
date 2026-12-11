@@ -74,8 +74,7 @@ async def test_a_login_that_can_no_longer_connect_stalls_it(world: World) -> Non
     login = world.status["source"]["login"]
     await world.on_source(f"ALTER ROLE {login} PASSWORD 'not-the-one-in-the-secret'")
     superuser_execute(
-        "SELECT pg_terminate_backend(active_pid) FROM pg_replication_slots "
-        "WHERE slot_name = %s AND active_pid IS NOT NULL",
+        "SELECT pg_terminate_backend(active_pid) FROM pg_replication_slots WHERE slot_name = %s AND active_pid IS NOT NULL",
         (world.status["source"]["slot"],),
     )
     state = None
@@ -98,9 +97,7 @@ async def test_apply_errors_stall_it_and_name_the_likely_table(world: World) -> 
     # A column the source still sends is dropped on the target: apply fails.
     await world.on_target("ALTER TABLE audit.events DROP COLUMN kind", as_owner=True)
     await world.on_source("INSERT INTO audit.events VALUES (1, 'x')", as_owner=True)
-    await world.eventually(
-        "SELECT apply_error_count > 0 FROM pg_stat_subscription_stats", True, "an apply error"
-    )
+    await world.eventually("SELECT apply_error_count > 0 FROM pg_stat_subscription_stats", True, "an apply error")
     status = await world.run()
     assert status["replicationState"] == "Stalled"
     message = conditions(world)["Streaming"]["message"]
@@ -122,9 +119,7 @@ async def test_an_invalidated_slot_is_slot_lost(world: World) -> None:
             superuser_execute("SELECT pg_switch_wal()")
         superuser_execute("CHECKPOINT")
         status = await world.run()
-        assert superuser_execute(
-            "SELECT wal_status FROM pg_replication_slots WHERE slot_name = %s", (slot,)
-        ) == [("lost",)]
+        assert superuser_execute("SELECT wal_status FROM pg_replication_slots WHERE slot_name = %s", (slot,)) == [("lost",)]
         assert status["replicationState"] == "SlotLost"
         assert status["phase"] == "Degraded"
         assert "delete and recreate" in conditions(world)["Streaming"]["message"]

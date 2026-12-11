@@ -1,5 +1,5 @@
 import { ActionIcon, Alert, Code, CopyButton, Group, Stack, Text, Tooltip } from '@mantine/core'
-import { IconCheck, IconCopy, IconShieldLock } from '@tabler/icons-react'
+import { CheckIcon, CopyIcon, LockKeyIcon } from '@phosphor-icons/react'
 
 import { DetailGrid } from './DetailGrid'
 import { Pill } from './Pill'
@@ -49,9 +49,9 @@ export function SecretPanel({ user }) {
         ]}
       />
 
-      <Alert color="cream" icon={<IconShieldLock size={18} />} variant="light">
+      <Alert color="gray" variant="light" icon={<LockKeyIcon size={18} />}>
         <Text fz="xs">
-          This API never returns credential values — only the Secret name and its keys.
+          This API never returns credential values, only the Secret name and its keys.
         </Text>
         {command && (
           <Group gap="xs" mt="xs" wrap="nowrap" align="center">
@@ -62,7 +62,7 @@ export function SecretPanel({ user }) {
               {({ copied, copy }) => (
                 <Tooltip label={copied ? 'Copied' : 'Copy'}>
                   <ActionIcon onClick={copy} aria-label="Copy the kubectl command">
-                    {copied ? <IconCheck size={15} /> : <IconCopy size={15} />}
+                    {copied ? <CheckIcon size={16} weight="bold" /> : <CopyIcon size={16} />}
                   </ActionIcon>
                 </Tooltip>
               )}

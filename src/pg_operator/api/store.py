@@ -171,34 +171,23 @@ class StateStore:
         attention: list[str] = []
         for item in instances:
             if item.phase not in {"Ready", "Paused"}:
-                attention.append(
-                    f"PostgresInstance/{item.name} is {item.phase}"
-                    + (f": {item.message}" if item.message else "")
-                )
+                attention.append(f"PostgresInstance/{item.name} is {item.phase}" + (f": {item.message}" if item.message else ""))
         for db in databases:
             if db.phase not in {"Ready", "Paused"}:
-                attention.append(
-                    f"PostgresDB/{db.namespace}/{db.name} is {db.phase}"
-                    + (f": {db.message}" if db.message else "")
-                )
+                attention.append(f"PostgresDB/{db.namespace}/{db.name} is {db.phase}" + (f": {db.message}" if db.message else ""))
             elif db.orphaned_schemas or db.orphaned_extensions:
                 orphans = ", ".join([*db.orphaned_schemas, *db.orphaned_extensions])
-                attention.append(
-                    f"PostgresDB/{db.namespace}/{db.name} retains orphaned "
-                    f"object(s): {orphans}"
-                )
+                attention.append(f"PostgresDB/{db.namespace}/{db.name} retains orphaned object(s): {orphans}")
         for user in users:
             if user.phase not in {"Ready", "Paused"}:
                 attention.append(
-                    f"PostgresUser/{user.namespace}/{user.name} is {user.phase}"
-                    + (f": {user.message}" if user.message else "")
+                    f"PostgresUser/{user.namespace}/{user.name} is {user.phase}" + (f": {user.message}" if user.message else "")
                 )
         for replication in replications:
             if replication.phase not in {"Ready", "Paused"}:
                 attention.append(
                     f"PostgresReplication/{replication.namespace}/{replication.name} is "
-                    f"{replication.phase}"
-                    + (f": {replication.message}" if replication.message else "")
+                    f"{replication.phase}" + (f": {replication.message}" if replication.message else "")
                 )
 
         from .. import status as st
@@ -220,9 +209,7 @@ class StateStore:
         detail: str | None = None
         for plural in (*_REQUIRED_CRDS, *_OPTIONAL_CRDS):
             try:
-                await self._k8s.custom.list_cluster_custom_object(
-                    group=API_GROUP, version=API_VERSION, plural=plural, limit=1
-                )
+                await self._k8s.custom.list_cluster_custom_object(group=API_GROUP, version=API_VERSION, plural=plural, limit=1)
                 crds[plural] = True
             except Exception as exc:  # noqa: BLE001 - reported, not raised
                 crds[plural] = False
@@ -313,10 +300,7 @@ def _database_summary(obj: dict[str, Any]) -> DatabaseSummary:
         managed_extensions=_strings(status.get("managedExtensions")),
         observed_extensions=_strings(status.get("observedExtensions")),
         orphaned_extensions=_strings(status.get("orphanedExtensions")),
-        schema_grants={
-            str(key): _strings(value)
-            for key, value in (status.get("schemaGrants") or {}).items()
-        },
+        schema_grants={str(key): _strings(value) for key, value in (status.get("schemaGrants") or {}).items()},
         denied_parameters=_strings(status.get("deniedParameters")),
         adopted=bool(status.get("adopted")),
         adopted_at=status.get("adoptedAt"),
@@ -362,15 +346,11 @@ def _user_summary(obj: dict[str, Any]) -> UserSummary:
             for entry in status.get("grants") or []
         ],
         secret_ref=(
-            ResourceRef(name=secret_ref["name"], namespace=secret_ref.get("namespace"))
-            if secret_ref.get("name")
-            else None
+            ResourceRef(name=secret_ref["name"], namespace=secret_ref.get("namespace")) if secret_ref.get("name") else None
         ),
         secret_keys=_strings(status.get("secretKeys")),
         push_secret_ref=(
-            ResourceRef(name=push_ref["name"], namespace=push_ref.get("namespace"))
-            if push_ref.get("name")
-            else None
+            ResourceRef(name=push_ref["name"], namespace=push_ref.get("namespace")) if push_ref.get("name") else None
         ),
         login=bool(spec.get("login", True)),
         paused=bool(spec.get("paused")),
@@ -425,9 +405,7 @@ def _replication_detail(obj: dict[str, Any]) -> ReplicationDetail:
         state=status.get("replicationState"),
         source=_end(source, (spec.get("source") or {}).get("dbRef"), namespace),
         target=_end(target, (spec.get("target") or {}).get("dbRef"), namespace),
-        tables=ReplicationTables(
-            **{key: int(tables[key]) for key in ReplicationTables.model_fields if key in tables}
-        ),
+        tables=ReplicationTables(**{key: int(tables[key]) for key in ReplicationTables.model_fields if key in tables}),
         health=_replication_health(status.get("health")),
         thresholds=_thresholds(spec.get("alerting")),
         enabled=bool(spec.get("enabled", True)),
@@ -437,9 +415,7 @@ def _replication_detail(obj: dict[str, Any]) -> ReplicationDetail:
         slot=source.get("slot"),
         login=source.get("login"),
         credentials_secret=(
-            ResourceRef(name=credentials["name"], namespace=credentials.get("namespace"))
-            if credentials.get("name")
-            else None
+            ResourceRef(name=credentials["name"], namespace=credentials.get("namespace")) if credentials.get("name") else None
         ),
         credentials_generated=generated,
         secret_keys=keys,

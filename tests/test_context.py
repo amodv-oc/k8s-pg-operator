@@ -91,9 +91,7 @@ def _info() -> ServerInfo:
 
 
 def _endpoint(instance: str) -> Endpoint:
-    return Endpoint(
-        instance=instance, host=f"{instance}.rds", port=5432, username="u", password="p"
-    )
+    return Endpoint(instance=instance, host=f"{instance}.rds", port=5432, username="u", password="p")
 
 
 async def test_invalidate_forgets_only_the_named_instance() -> None:

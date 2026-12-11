@@ -1,0 +1,55 @@
+/* Copied from Runway (resources/css/tokens/charts.css), which holds the
+   SmartyGrants DevOps design system's values. Change them there first. */
+/* Chart palette, for data marks only. These steps are derived from the greens
+   in colors.css specifically for charts, and every one of them was produced by snapping a
+   brand green onto the ramp checks rather than by eye. Re-run the validator
+   before changing any value. */
+:root {
+  /* ---- Ordinal: pipeline stages, where the order carries the meaning ----
+     One hue, monotone lightness. The light end clears 2.27:1 on a white card,
+     so the first stage is still visible against the surface it sits on. */
+  --viz-stage-1: #6cbba0;
+  --viz-stage-2: #2f9d76;
+  --viz-stage-3: #00754a; /* = --green-accent */
+  --viz-stage-4: #00543a;
+
+  /* ---- Sequential: magnitude, light → dark ----
+     Unlike the ordinal ramp above, the lightest step here means "near zero"
+     and is *allowed* to recede toward the surface. The applicable check is
+     lightness monotonicity, not the 2:1 light-end floor. */
+  --viz-seq-0: #f2f7f5;
+  --viz-seq-1: #d4e9e2; /* = --green-light */
+  --viz-seq-2: #a3d5c3;
+  --viz-seq-3: #6cbba0;
+  --viz-seq-4: #2f9d76;
+  --viz-seq-5: #00754a;
+  --viz-seq-6: #00543a;
+
+  /* ---- Deployment outcome: the chart steps of the status palette ----
+     --viz-degraded is deliberately not --yellow. #fbbc05 sits outside the
+     lightness band and reads at 1.71:1 on a white card, which is invisible as
+     a fill; this darkened step passes against healthy and failed on every
+     pair. Colour still never carries the state alone — every one of these
+     ships beside its marks.js icon and word. */
+  --viz-healthy: #00754a; /* = --green-accent */
+  --viz-degraded: #c98500;
+  --viz-failed: #c82014; /* = --red */
+  --viz-other: #b8b5ae; /* superseded, declined — de-emphasis grey */
+
+  /* ---- Chrome: recessive by design, one step off the surface ---- */
+  --viz-grid: var(--hairline);
+  --viz-axis: #c9c6c0;
+  --viz-ink-muted: #7a7871;
+
+  /* ---- Release-ribbon age: how old the running image is ----
+     These used to borrow --surface-quiet and --ceramic, which meant warming
+     the neutrals quietly flattened a data ramp. Fresh reads by hue, not
+     lightness; aging and stale carry the ladder, at 1.19:1 apart. */
+  --age-fresh: #d4e9e2; /* under 6 hours; = --green-light */
+  --age-aging: #f2ece0; /* hours to days */
+  --age-stale: #e2d9c6; /* a week or more */
+
+  /* The wash under a line, and the gap that separates touching marks. */
+  --viz-wash-opacity: 0.1;
+  --viz-gap: var(--surface-card);
+}

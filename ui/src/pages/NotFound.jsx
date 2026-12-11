@@ -1,24 +1,23 @@
-import { Button, EmptyState } from '@mantine/core'
-import { IconQuestionMark } from '@tabler/icons-react'
+import { Button } from '@mantine/core'
+import { QuestionIcon } from '@phosphor-icons/react'
 import { Link } from 'react-router-dom'
 
+import { NoRows } from '../components/NoRows'
 import { Page } from '../components/Page'
 
 export function NotFound() {
   return (
     <Page>
-      <EmptyState
+      <NoRows
         mt="xl"
-        icon={<IconQuestionMark size={26} />}
+        icon={<QuestionIcon size={18} weight="bold" />}
         title="No such page"
-        description="The dashboard has an overview, and a list and detail view for each of the three kinds."
+        description="The dashboard has an overview, and a list and detail view for each kind."
       >
-        <EmptyState.Actions>
-          <Button component={Link} to="/">
-            Back to the overview
-          </Button>
-        </EmptyState.Actions>
-      </EmptyState>
+        <Button component={Link} to="/" mt="xs">
+          Back to the overview
+        </Button>
+      </NoRows>
     </Page>
   )
 }

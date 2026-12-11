@@ -1,0 +1,14 @@
+/* Copied from Runway (resources/css/tokens/radius.css), which holds the
+   SmartyGrants DevOps design system's values. Change them there first. */
+:root {
+  /* One medium radius carries inputs, selects, buttons and icon buttons; the
+     pill is reserved for things that toggle. */
+  --radius-control: 10px;
+  --radius-field: 8px;
+  --radius-check: 6px; /* the 20px checkbox box, which a 10px radius rounds away */
+  --radius-card: 14px;
+  --radius-panel: var(--radius-card);
+  --radius-tab: 14px 14px 0 0;
+  --radius-pill: 50px;
+  --radius-round: 50%;
+}

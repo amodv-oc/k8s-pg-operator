@@ -1,5 +1,5 @@
 import { Alert, Anchor, Code, Grid, List, Stack, Table, Text } from '@mantine/core'
-import { IconInfoCircle } from '@tabler/icons-react'
+import { InfoIcon } from '@phosphor-icons/react'
 import { Link, useParams } from 'react-router-dom'
 
 import { ConditionsTable } from '../components/ConditionsTable'
@@ -14,6 +14,7 @@ import { Pill } from '../components/Pill'
 import { RelativeTime } from '../components/RelativeTime'
 import { ReplicationsTable } from '../components/ReplicationsTable'
 import { TableSkeleton } from '../components/TableSkeleton'
+import { EMPTY } from '../lib/format'
 import { accessTone, retentionTone } from '../lib/phase'
 import { useInstance } from '../lib/queries'
 
@@ -29,7 +30,6 @@ function ReplicationReadiness({ readiness }) {
   return (
     <Stack gap="md">
       <DetailGrid
-        labelWidth={190}
         items={[
           {
             label: 'wal_level',
@@ -55,14 +55,14 @@ function ReplicationReadiness({ readiness }) {
             value: (
               <Text fz="sm">
                 <Code fz="xs">{readiness.max_slot_wal_keep_size}</Code>
-                {unlimited && ' — unlimited: a stalled subscriber can fill the disk'}
+                {unlimited && ' (unlimited: a stalled subscriber can fill the disk)'}
               </Text>
             ),
           },
         ]}
       />
       {readiness.issues.length > 0 && (
-        <Alert color="amber" icon={<IconInfoCircle size={18} />} title="Before this server can replicate">
+        <Alert color="yellow" icon={<InfoIcon size={18} weight="bold" />} title="Before this server can replicate">
           <List fz="xs" spacing={4}>
             {readiness.issues.map((issue) => (
               <List.Item key={issue}>{issue}</List.Item>
@@ -81,7 +81,7 @@ export function InstanceDetail() {
   if (isError) {
     return (
       <Page>
-        <PageHeader title={name} crumbs={[{ label: 'Instances', to: '/instances' }]} mono />
+        <PageHeader title={name} back={{ label: 'Instances', to: '/instances' }} />
         <ErrorState error={error} />
       </Page>
     )
@@ -89,7 +89,7 @@ export function InstanceDetail() {
   if (isPending || !instance) {
     return (
       <Page>
-        <PageHeader title={name} crumbs={[{ label: 'Instances', to: '/instances' }]} mono />
+        <PageHeader title={name} back={{ label: 'Instances', to: '/instances' }} />
         <TableSkeleton rows={6} />
       </Page>
     )
@@ -99,13 +99,12 @@ export function InstanceDetail() {
     <Page>
       <PageHeader
         title={instance.name}
-        crumbs={[{ label: 'Instances', to: '/instances' }, { label: instance.name }]}
-        mono
-        badge={<PhaseBadge phase={instance.phase} size="lg" />}
+        back={{ label: 'Instances', to: '/instances' }}
+        badge={<PhaseBadge phase={instance.phase} />}
         subtitle={instance.message}
         actions={
           <Text fz="sm" c="dimmed">
-            connected <RelativeTime value={instance.last_connected_at} fz="sm" c="dimmed" />
+            Connected <RelativeTime value={instance.last_connected_at} fz="sm" c="dimmed" />
           </Text>
         }
       />
@@ -133,6 +132,7 @@ export function InstanceDetail() {
                   value: instance.retention_policy && (
                     <Pill
                       tone={retentionTone(instance.retention_policy)}
+                      glyph={false}
                       variant="outline"
                       label={instance.retention_policy}
                     />
@@ -170,7 +170,7 @@ export function InstanceDetail() {
                   value:
                     instance.generation == null
                       ? null
-                      : `${instance.observed_generation ?? '—'} observed of ${instance.generation}`,
+                      : `${instance.observed_generation ?? EMPTY} observed of ${instance.generation}`,
                 },
               ]}
             />
@@ -195,7 +195,7 @@ export function InstanceDetail() {
         <Grid.Col span={{ base: 12, md: 6 }}>
           <Panel title={`Databases (${instance.database_list.length})`} h="100%">
             {instance.database_list.length ? (
-              <Table fz="sm" verticalSpacing="xs">
+              <Table verticalSpacing="xs">
                 <Table.Tbody>
                   {instance.database_list.map((db) => (
                     <Table.Tr key={`${db.namespace}/${db.name}`}>
@@ -224,7 +224,7 @@ export function InstanceDetail() {
         <Grid.Col span={{ base: 12, md: 6 }}>
           <Panel title={`Users (${instance.user_list.length})`} h="100%">
             {instance.user_list.length ? (
-              <Table fz="sm" verticalSpacing="xs">
+              <Table verticalSpacing="xs">
                 <Table.Tbody>
                   {instance.user_list.map((user) => (
                     <Table.Tr key={`${user.namespace}/${user.name}`}>

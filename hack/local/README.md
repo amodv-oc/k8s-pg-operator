@@ -7,7 +7,7 @@ Docker so a locally built image needs no registry.
 Each server is bootstrapped to look like RDS rather than like a stock install:
 the managing role `pgadmin` is a member of `rds_superuser` with `CREATEDB` and
 `CREATEROLE`, but is **not** a superuser and holds neither `REPLICATION` nor
-`BYPASSRLS`. That is the single most valuable property of this harness — most of
+`BYPASSRLS`. That is the single most valuable property of this harness: most of
 the operator's hard-won behaviour exists because a non-superuser managing role
 is refused things a superuser never notices.
 
@@ -26,7 +26,7 @@ make local-down      # remove everything
 `make local-test` runs the whole pytest suite against each server in turn, by
 port-forwarding it to `localhost:15432`.
 
-The pod runs three containers — `operator`, `api` and `ui`. One port-forward
+The pod runs three containers: `operator`, `api` and `ui`. One port-forward
 reaches the dashboard *and* the API's `/docs`, because the dashboard's nginx
 proxies the API on loopback:
 
@@ -72,7 +72,7 @@ resource off the happy path, so it exercises the `Drifted` reason, the
 ### Exercising the retention path
 
 Removing a schema from a spec under `RETAIN` should keep it on the server and
-report it. Check the server, not the status — status is written on a reconcile
+report it. Check the server, not the status: status is written on a reconcile
 and cached by the API for a few seconds, so reading it immediately after a
 change can show the previous pass:
 
@@ -155,7 +155,7 @@ kubectl -n pg-instances logs deploy/pg16 -c rds-replication-shim
 
 ## Notes
 
-- `sslMode: disable` — these servers have no TLS. Do not copy that to a real
+- `sslMode: disable`: these servers have no TLS. Do not copy that to a real
   instance; `verify-full` with `sslRootCertSecretRef` is what RDS wants.
 - The operator's reconcile interval is set to 60s (default 300s) so drift
   correction is observable within a coffee-length attention span.

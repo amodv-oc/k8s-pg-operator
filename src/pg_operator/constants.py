@@ -46,8 +46,8 @@ COND_DRIFTED: Final = "Drifted"
 COND_STREAMING: Final = "Streaming"
 
 # external-secrets.io PushSecret coordinates. Upstream still serves PushSecret
-# as v1alpha1 — the 0.14 promotion to v1 covered ExternalSecret/SecretStore but
-# not this kind — so the version stays overridable via the chart.
+# as v1alpha1 (the 0.14 promotion to v1 covered ExternalSecret/SecretStore but
+# not this kind), so the version stays overridable via the chart.
 PUSHSECRET_KIND: Final = "PushSecret"
 PUSHSECRET_PLURAL: Final = "pushsecrets"
 

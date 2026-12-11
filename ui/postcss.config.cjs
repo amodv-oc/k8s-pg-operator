@@ -1,5 +1,7 @@
 // Mantine ships plain CSS but its `rem`/`em` helpers and light-dark mixins are
 // PostCSS-based, so the preset must run for component styles to resolve.
+// The breakpoints are src/theme/breakpoints.js, restated because this file is
+// CommonJS and that one is an ES module: change them together.
 module.exports = {
   plugins: {
     'postcss-preset-mantine': {},

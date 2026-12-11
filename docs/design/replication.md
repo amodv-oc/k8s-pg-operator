@@ -32,12 +32,12 @@ A fourth custom resource, `PostgresReplication`, declares that a selection of
 tables in one `PostgresDB` is continuously replicated into another `PostgresDB`
 on a different instance, using PostgreSQL's built-in logical replication.
 
-The operator owns the replication **plumbing** — a publication, a dedicated
-replication login, a subscription and its slot — and nothing else. It never
+The operator owns the replication **plumbing** (a publication, a dedicated
+replication login, a subscription and its slot) and nothing else. It never
 creates or alters tables. It checks that the target can receive each selected
 table, publishes only those that can, and reports the rest by name with a
-remedy. Health — lag, WAL retained on the source, apply errors, per-table sync
-state — is reported through status, Prometheus, the state API and the
+remedy. Health (lag, WAL retained on the source, apply errors, per-table sync
+state) is reported through status, Prometheus, the state API and the
 dashboard.
 
 ```
@@ -210,13 +210,13 @@ spec:
 
 | Field | Default | Notes |
 | --- | --- | --- |
-| `source.dbRef`, `target.dbRef` | — | `name`, `namespace` (defaults to the resource's own). **Immutable.** They must resolve to `PostgresDB`s on two **different** instances |
+| `source.dbRef`, `target.dbRef` | - | `name`, `namespace` (defaults to the resource's own). **Immutable.** They must resolve to `PostgresDB`s on two **different** instances |
 | `source.connection.host` / `port` | source instance's | The endpoint as seen from the target server. Often a private DNS name the operator never uses itself |
 | `source.connection.sslMode` | `require` | `verify-ca`/`verify-full` also need `sslRootCertPath`, a path **on the target server's filesystem**. See D11 |
-| `source.credentialsSecretRef` | — | `name`, `usernameKey`, `passwordKey`: bring your own replication login, pre-provisioned with the replication privilege. Read only, never written. The Secret is always in the replication's own namespace; there is no `namespace` field, because the operator reads Secrets cluster-wide and the reference could otherwise name an instance's superuser Secret. See D9 |
+| `source.credentialsSecretRef` | - | `name`, `usernameKey`, `passwordKey`: bring your own replication login, pre-provisioned with the replication privilege. Read only, never written. The Secret is always in the replication's own namespace; there is no `namespace` field, because the operator reads Secrets cluster-wide and the reference could otherwise name an instance's superuser Secret. See D9 |
 | `schemas[]` | `[]` | `name`, `excludeTables[]`. Every eligible table in the schema is published. The list is re-enumerated on every pass, so a new table is picked up automatically once it qualifies |
 | `tables[]` | `[]` | `schema`, `name`, optional `columns[]` and `rowFilter`. An explicit entry overrides the table's `schemas[]` membership. A table both listed here and excluded in `schemas[]` is refused as contradictory |
-| `rowFilter` | — | `all:` (AND) or `any:` (OR), one level deep. Each predicate is `{column, op, value \| values}`. `op` is one of `Eq` `Ne` `Lt` `Le` `Gt` `Ge` `In` `IsNull` `IsNotNull`. See D2 |
+| `rowFilter` | - | `all:` (AND) or `any:` (OR), one level deep. Each predicate is `{column, op, value \| values}`. `op` is one of `Eq` `Ne` `Lt` `Le` `Gt` `Ge` `In` `IsNull` `IsNotNull`. See D2 |
 | `publish` | all four | Subset of `insert`, `update`, `delete`, `truncate` |
 | `publishViaPartitionRoot` | `false` | Passed through to the publication. **Immutable**: switching it swaps the relations the subscription carries (the root for its leaves, or back), and the next refresh would copy the newcomers over rows the target already holds |
 | `copyData` | `true` | Used on create and on every refresh that adds tables |
@@ -227,8 +227,8 @@ spec:
 | `alerting.maxSlotInactive` | `10m` | How long the slot may have no consumer before the replication counts as stalled |
 | `paused` | `false` | Same as the other kinds: no connection is opened, and the resource reports `Paused` |
 
-Settings that change the subscription itself — `run_as_owner`, `origin`,
-`two_phase`, `disable_on_error`, `password_required` — are deliberately not
+Settings that change the subscription itself (`run_as_owner`, `origin`,
+`two_phase`, `disable_on_error`, `password_required`) are deliberately not
 exposed. They stay at PostgreSQL's defaults, which are the safe values for a
 non-superuser owner.
 
@@ -305,7 +305,7 @@ These are reported as **permanent** errors:
 | Replication login | source server | `{rolePrefix}pgop_repl_{ns}_{name}_{hash}` | operator, unless `credentialsSecretRef` is set |
 | Credentials Secret | operator namespace | `pgop-repl.{ns}.{name}` | operator, for a generated login only |
 | Publication | source database | `pgop_{rolePrefix}{ns}_{name}_{hash}` | operator |
-| Slot | source server | same as the subscription | operator, from the source, before the subscription — never `CREATE SUBSCRIPTION` itself (see step 6) |
+| Slot | source server | same as the subscription | operator, from the source, before the subscription, never `CREATE SUBSCRIPTION` itself (see step 6) |
 | Subscription | target database | `pgop_{rolePrefix}{ns}_{name}_{hash}` | operator |
 
 Naming rules:
@@ -495,7 +495,7 @@ names the cause. This is the same "report, don't abort" rule as
 | Table exists on the target with the same schema and name (and the same leaves, for a partitioned root published via leaves) | target | `TargetTableMissing` | Otherwise apply stops for every table |
 | Every published column exists on the target and is not generated there | target | `TargetColumnsMissing` | Same |
 | Managing role can `SET ROLE` to the target table's owner | target | `TargetOwnerNotSettable` | PostgreSQL 16 applies changes as the table owner |
-| The target can identify a row: a primary key that is not `DEFERRABLE`, or a `REPLICA IDENTITY` index — unless the source publishes `REPLICA IDENTITY FULL` | target | `TargetNoReplicaIdentity` | "If a replica identity other than FULL is set on the publisher side, a replica identity comprising the same or fewer columns must also be set on the subscriber side." Without one, apply stops for every table. A target set to `FULL` does not count: the subscriber searches through an index, never the whole row. Nor does a deferrable primary key, which the apply worker never searches by. Before PostgreSQL 18 apply then stops; 18 instead skips each `UPDATE` and `DELETE` as a missing row, which is worse, because it is silent |
+| The target can identify a row: a primary key that is not `DEFERRABLE`, or a `REPLICA IDENTITY` index, unless the source publishes `REPLICA IDENTITY FULL` | target | `TargetNoReplicaIdentity` | "If a replica identity other than FULL is set on the publisher side, a replica identity comprising the same or fewer columns must also be set on the subscriber side." Without one, apply stops for every table. A target set to `FULL` does not count: the subscriber searches through an index, never the whole row. Nor does a deferrable primary key, which the apply worker never searches by. Before PostgreSQL 18 apply then stops; 18 instead skips each `UPDATE` and `DELETE` as a missing row, which is worse, because it is silent |
 | The target's identity columns ⊆ the columns the source publishes *as its replica identity* | target | `TargetIdentityNotSent` | The publisher sends only its own identity as the key, however many columns it publishes. Same consequence |
 | Every `NOT NULL` column on the target that the publication does not carry has a default, or is an identity or generated column | target | `TargetColumnRequired` | Otherwise every `INSERT` the subscription applies fails the constraint, from the initial copy onwards |
 | No other `PostgresReplication` targets the same table | target | `TableTargetedTwice` | Two writers to one replica table conflict. The older replication keeps the table, by creation time and then namespace/name, so the two can never each defer to the other. It is the one target-side reason that takes an already-published table out |
@@ -503,7 +503,7 @@ names the cause. This is the same "report, don't abort" rule as
 | A partitioned table's column list or row filter is set only with `publishViaPartitionRoot: true` | source | `FilterIgnoredWithoutPartitionRoot` | Without it, each leaf is published under its own, empty filter and column list, so every row and column would flow, silently |
 
 A table's **replica-identity columns** are the *key* columns of the index
-concerned. A covering index — `PRIMARY KEY (id) INCLUDE (region)` — carries its
+concerned. A covering index (`PRIMARY KEY (id) INCLUDE (region)`) carries its
 non-key columns in `pg_index.indkey` too, and counting those would let a filter
 on `region` past the gate; the source would then refuse the table's `UPDATE`s
 and `DELETE`s, which is the failure the gate exists to prevent. Only the first
@@ -718,13 +718,13 @@ always true when a whole namespace is being deleted.
    A bring-your-own login loses only the memberships the operator granted.
 
    `status.created.login` and `.secret` say which it is, and a pass that adopts
-   a provided login writes them **false** rather than leaving them out — status
+   a provided login writes them **false** rather than leaving them out: status
    is a JSON merge patch, so a key dropped here would keep an earlier pass's
    `true` and teardown would drop a role and delete a Secret the operator never
    made. Adding, removing or repointing `credentialsSecretRef` on a live
    replication swaps one login for another: the one being replaced is removed
    on that same pass, after the subscription carries the new connection string,
-   and only as far as it is the operator's — a generated login and its Secret
+   and only as far as it is the operator's: a generated login and its Secret
    go, a provided one keeps both and loses only the memberships the operator
    granted it. The status patch that records the new login moves the old one
    to `status.supersededLogins`, with whether the operator made it, its Secret
@@ -789,7 +789,7 @@ they are conditions for creating objects, not for removing them.
   whose owner it cannot act as is held back on its own.
 - **`PostgresUser`.** No interaction. Users granted on the target read
   replicated tables through the normal `RO`/`RW` groups.
-- **README retention table.** Gains a row: "`PostgresReplication` deleted —
+- **README retention table.** Gains a row: "`PostgresReplication` deleted:
   always: subscription, slot, publication and replication login removed;
   replicated data kept."
 
@@ -1013,7 +1013,7 @@ Each PR updates `README.md` for what it ships.
 | 5 | Health: observation (also after a failed pass), `status.health`, `Streaming` condition, `Degraded` phase, a 60s `reconcile.replicationInterval` timer, metrics, `PrometheusRule` | Integration: Lagging, Stalled (broken login; real apply errors with the suspect named), SlotLost (a real `max_slot_wal_keep_size` invalidation), Disabled, observation without resolution |
 | 6 | State API: replications list/detail, replications on instance and database detail, the instance's readiness block, `Degraded`, overview counts and attention; the replication CRD optional on `/readyz` | Projection and filter tests; credential-leak test extended to every replication endpoint |
 | 7 | Dashboard: Replications list and detail (lag and retained WAL as meters against their thresholds; a per-table grid), replication panels on instance and database pages, the instance's readiness, an overview card, the nav entry | `make ui-check`, `make ui-image-check`, exercised on `make local-ui` |
-| — | Real-RDS gate | Every item above confirmed or the design adjusted. `CLAUDE.md` updated: four CRDs, the two-server harness |
+| - | Real-RDS gate | Every item above confirmed or the design adjusted. `CLAUDE.md` updated: four CRDs, the two-server harness |
 
 PRs 6 and 7 can proceed alongside 3–5 against fixture status objects.
 

@@ -1,0 +1,38 @@
+/* Copied from Runway (resources/css/tokens/elevation.css), which holds the
+   SmartyGrants DevOps design system's values. Change them there first. */
+:root {
+  /* A panel is a 1px warm hairline AND a soft diffuse shadow, never one or the
+     other. The hairline rides along as a 0-blur spread layer so that every
+     existing `boxShadow` call site gains its border with no change.
+
+     The shadow colour is warm (60, 50, 35) rather than black: pure black over
+     warm paper goes grey and dirty. */
+  --shadow-hairline: 0 0 0 1px var(--border-hairline);
+
+  --shadow-card:
+    0 0 0 1px var(--border-hairline), 0 1px 2px rgba(60, 50, 35, 0.04),
+    0 6px 16px -6px rgba(60, 50, 35, 0.1);
+  /* No ring: every --shadow-tile consumer draws its own border, because a
+     small control wants a crisper edge than a panel does. */
+  --shadow-tile: 0 1px 2px rgba(60, 50, 35, 0.05);
+  --shadow-nav:
+    0 1px 0 var(--border-hairline), 0 4px 16px -10px rgba(60, 50, 35, 0.18);
+  --shadow-modal:
+    0 0 0 1px var(--border-hairline), 0 4px 8px rgba(60, 50, 35, 0.08),
+    0 24px 48px -16px rgba(60, 50, 35, 0.2);
+  --shadow-fab:
+    0 0 0 1px var(--border-hairline), 0 2px 4px rgba(60, 50, 35, 0.08),
+    0 8px 20px rgba(60, 50, 35, 0.12);
+  --shadow-fab-active:
+    0 0 0 1px var(--border-hairline), 0 1px 2px rgba(60, 50, 35, 0.08);
+
+  /* The active segment floats inside an already-bordered trough, so it takes
+     no ring of its own. */
+  --shadow-segment:
+    0 1px 1px rgba(60, 50, 35, 0.05), 0 2px 5px rgba(60, 50, 35, 0.07);
+
+  /* A label floating over content. */
+  --shadow-chip:
+    0 0 0 1px var(--border-hairline), 0 1px 2px rgba(60, 50, 35, 0.06),
+    0 8px 20px -8px rgba(60, 50, 35, 0.16);
+}

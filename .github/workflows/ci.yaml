@@ -169,7 +169,7 @@ jobs:
           files: charts/pg-operator/crds
 
   image:
-    # Build and smoke-test only — nothing is published here. Publishing lives
+    # Build and smoke-test only: nothing is published here. Publishing lives
     # in image-push, which waits on lint, test, ui and chart, so a red check
     # can never put an image in the registry.
     #

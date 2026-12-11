@@ -23,8 +23,7 @@ State = Literal["Initializing", "Streaming", "Lagging", "Stalled", "SlotLost", "
 RECOVERY_FRACTION = 0.8
 
 _ERROR_TEXT = (
-    "PostgreSQL counts apply errors but does not expose them; the error itself is in the "
-    "target server's log (CloudWatch on RDS)"
+    "PostgreSQL counts apply errors but does not expose them; the error itself is in the target server's log (CloudWatch on RDS)"
 )
 
 
@@ -133,9 +132,7 @@ def _health(observation: Observation, previous: dict[str, Any], now: datetime) -
         "lagBytes": slot.lag_bytes if slot else None,
         "lag": format_bytes(slot.lag_bytes) if slot and slot.lag_bytes is not None else None,
         "retainedWalBytes": slot.retained_bytes if slot else None,
-        "retainedWal": (
-            format_bytes(slot.retained_bytes) if slot and slot.retained_bytes is not None else None
-        ),
+        "retainedWal": (format_bytes(slot.retained_bytes) if slot and slot.retained_bytes is not None else None),
         # Tracked here because pg_replication_slots.inactive_since only exists from 17.
         "inactiveSince": (previous.get("inactiveSince") or _iso(now)) if inactive else None,
         "workerRunning": subscription.worker_running if subscription else None,

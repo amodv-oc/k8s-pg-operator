@@ -1,0 +1,23 @@
+/* A measurement against its threshold. The track is the fill's own colour a
+   long way towards the card, so the severity reads across the whole bar; the
+   fills are the chart outcome steps, which are made to be seen as marks. */
+
+.meter {
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--meter-fill) 18%, var(--surface-card));
+}
+
+.fill {
+  height: 100%;
+  min-width: 4px;
+  border-radius: 4px;
+  background: var(--meter-fill);
+}
+
+.value {
+  font: var(--weight-semibold) var(--text-5) / 1.2 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-body);
+}

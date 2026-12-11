@@ -40,17 +40,13 @@ def instance_obj(name: str, phase: str = "Ready", **status: Any) -> dict[str, An
             "databases": 1,
             "users": 2,
             "observedGeneration": 2,
-            "conditions": [
-                {"type": "Ready", "status": "True", "reason": "Reconciled", "message": "ok"}
-            ],
+            "conditions": [{"type": "Ready", "status": "True", "reason": "Reconciled", "message": "ok"}],
             **status,
         },
     }
 
 
-def database_obj(
-    name: str, namespace: str = "team-a", phase: str = "Ready", **status: Any
-) -> dict[str, Any]:
+def database_obj(name: str, namespace: str = "team-a", phase: str = "Ready", **status: Any) -> dict[str, Any]:
     return {
         "apiVersion": "postgres.ourcommunity.com.au/v1alpha1",
         "kind": "PostgresDB",
@@ -69,9 +65,7 @@ def database_obj(
             "managedSchemas": ["public", "audit"],
             "observedSchemas": ["public", "audit"],
             "orphanedSchemas": [],
-            "conditions": [
-                {"type": "Ready", "status": "True", "reason": "Reconciled", "message": "in sync"}
-            ],
+            "conditions": [{"type": "Ready", "status": "True", "reason": "Reconciled", "message": "in sync"}],
             **status,
         },
     }
@@ -96,9 +90,7 @@ def user_obj(
             "grants": grants if grants is not None else [],
             "secretRef": {"name": f"{name}-pg-credentials", "namespace": namespace},
             "secretKeys": ["username", "password", "uri"],
-            "conditions": [
-                {"type": "Ready", "status": "True", "reason": "Reconciled", "message": "ok"}
-            ],
+            "conditions": [{"type": "Ready", "status": "True", "reason": "Reconciled", "message": "ok"}],
         },
     }
 
@@ -110,9 +102,7 @@ class FakeCustomObjects:
         self.items = items
         self.calls = 0
 
-    async def list_cluster_custom_object(
-        self, group: str, version: str, plural: str, **_: Any
-    ) -> dict[str, Any]:
+    async def list_cluster_custom_object(self, group: str, version: str, plural: str, **_: Any) -> dict[str, Any]:
         del group, version
         self.calls += 1
         return {"items": list(self.items.get(plural, []))}
@@ -122,13 +112,7 @@ class FakeCustomObjects:
     ) -> dict[str, Any]:
         del group, version
         self.calls += 1
-        return {
-            "items": [
-                item
-                for item in self.items.get(plural, [])
-                if item["metadata"].get("namespace") == namespace
-            ]
-        }
+        return {"items": [item for item in self.items.get(plural, []) if item["metadata"].get("namespace") == namespace]}
 
 
 class FakeK8s:
@@ -257,9 +241,7 @@ async def test_denied_parameters_are_projected(store: StateStore) -> None:
     store._k8s.custom.items["postgresdbs"] = [obj]  # type: ignore[attr-defined]
     database = await store.database("team-a", "reporting")
     assert database is not None
-    assert database.denied_parameters == [
-        "parameter log_min_duration_statement: permission denied"
-    ]
+    assert database.denied_parameters == ["parameter log_min_duration_statement: permission denied"]
 
 
 async def test_user_grants_are_projected(store: StateStore) -> None:
@@ -494,14 +476,21 @@ def replication_obj(
             "phase": phase,
             "replicationState": state,
             "source": {
-                "instance": "prod-rds", "database": "orders", "postgresDB": "team-a/orders",
-                "display": "prod-rds/orders", "publication": "pgop_x", "slot": "pgop_x",
+                "instance": "prod-rds",
+                "database": "orders",
+                "postgresDB": "team-a/orders",
+                "display": "prod-rds/orders",
+                "publication": "pgop_x",
+                "slot": "pgop_x",
                 "login": "pgop_repl_x",
             },
             "target": {
-                "instance": "reporting-rds", "database": "orders_copy",
-                "postgresDB": "analytics/orders-copy", "display": "reporting-rds/orders_copy",
-                "subscription": "pgop_x", "subscriptionOid": 16400,
+                "instance": "reporting-rds",
+                "database": "orders_copy",
+                "postgresDB": "analytics/orders-copy",
+                "display": "reporting-rds/orders_copy",
+                "subscription": "pgop_x",
+                "subscriptionOid": 16400,
             },
             "credentialsSecret": {"namespace": "pg-operator", "name": "pgop-repl.team-a.x", "generated": True},
             "tables": {"published": 2, "subscribed": 2, "ready": 1, "syncing": 1, "excluded": 1},
@@ -509,10 +498,17 @@ def replication_obj(
             "subscribedTables": [{"table": "public.a", "state": "r"}, {"table": "public.b", "state": "d"}],
             "excludedTables": [{"table": "public.c", "reason": "TargetTableMissing", "message": "create it"}],
             "health": {
-                "observedAt": "2026-10-21T00:00:00Z", "lag": "12 KiB", "lagBytes": 12288,
-                "retainedWal": "48 MiB", "retainedWalBytes": 50331648, "slotActive": True,
-                "walStatus": "reserved", "workerRunning": True, "applyErrorCount": 0,
-                "syncErrorCount": 0, "conflicts": {"insert_exists": 2},
+                "observedAt": "2026-10-21T00:00:00Z",
+                "lag": "12 KiB",
+                "lagBytes": 12288,
+                "retainedWal": "48 MiB",
+                "retainedWalBytes": 50331648,
+                "slotActive": True,
+                "walStatus": "reserved",
+                "workerRunning": True,
+                "applyErrorCount": 0,
+                "syncErrorCount": 0,
+                "conflicts": {"insert_exists": 2},
             },
             "conditions": [
                 {"type": "Ready", "status": "True", "reason": "Reconciled", "message": "ok"},
@@ -580,8 +576,7 @@ async def test_a_degraded_replication_explains_itself_and_needs_attention(items)
     overview = await store.overview()
     assert (overview.replications.total, overview.replications.degraded) == (2, 1)
     assert any(
-        line.startswith("PostgresReplication/team-a/into-archive is Degraded: the apply worker")
-        for line in overview.attention
+        line.startswith("PostgresReplication/team-a/into-archive is Degraded: the apply worker") for line in overview.attention
     )
 
 
@@ -652,7 +647,8 @@ def test_a_replication_list_entry_is_a_summary_and_its_detail_has_the_tables(
     assert "subscribed_tables" not in listed
     detail = replication_client.get("/api/v1/replications/team-a/to-reporting").json()
     assert detail["subscribed_tables"] == [
-        {"table": "public.a", "state": "r"}, {"table": "public.b", "state": "d"},
+        {"table": "public.a", "state": "r"},
+        {"table": "public.b", "state": "d"},
     ]
     assert detail["excluded_tables"][0]["reason"] == "TargetTableMissing"
     assert replication_client.get("/api/v1/replications/team-a/nope").status_code == 404
@@ -681,9 +677,14 @@ def test_no_replication_response_exposes_a_credential(replication_client: TestCl
 
 def test_an_instance_reports_its_replication_readiness(items) -> None:
     items["postgresinstances"][0]["status"]["logicalReplication"] = {
-        "walLevel": "replica", "createSubscription": "Assumed", "replicationGrant": "rds_replication",
-        "maxReplicationSlots": 20, "replicationSlotsInUse": 0, "maxWalSenders": 35,
-        "maxSlotWalKeepSize": "-1", "issues": ["wal_level is replica; set rds.logical_replication = 1"],
+        "walLevel": "replica",
+        "createSubscription": "Assumed",
+        "replicationGrant": "rds_replication",
+        "maxReplicationSlots": 20,
+        "replicationSlotsInUse": 0,
+        "maxWalSenders": 35,
+        "maxSlotWalKeepSize": "-1",
+        "issues": ["wal_level is replica; set rds.logical_replication = 1"],
     }
     store = StateStore(FakeK8s(items), Settings(api_cache_ttl=0))  # type: ignore[arg-type]
     import asyncio

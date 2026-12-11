@@ -28,16 +28,10 @@ async def list_users(
     if instance:
         items = [item for item in items if item.instance == instance]
     if database:
-        items = [
-            item
-            for item in items
-            if any(grant.database == database for grant in item.grants)
-        ]
+        items = [item for item in items if any(grant.database == database for grant in item.grants)]
     if access:
         wanted = access.upper()
-        items = [
-            item for item in items if any(grant.role == wanted for grant in item.grants)
-        ]
+        items = [item for item in items if any(grant.role == wanted for grant in item.grants)]
     if phase:
         items = [item for item in items if item.phase.lower() == phase.lower()]
     return sorted(items, key=lambda item: (item.namespace, item.name))

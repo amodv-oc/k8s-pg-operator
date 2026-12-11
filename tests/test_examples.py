@@ -62,9 +62,7 @@ def test_example_uses_the_current_api_version(name: str, doc: dict[str, Any]) ->
 
 
 @pytest.mark.parametrize(("name", "doc"), OURS, ids=[n for n, _ in OURS])
-def test_namespaced_examples_declare_a_namespace(
-    name: str, doc: dict[str, Any]
-) -> None:
+def test_namespaced_examples_declare_a_namespace(name: str, doc: dict[str, Any]) -> None:
     """PostgresInstance is cluster-scoped; the other kinds are not."""
     del name
     metadata = doc["metadata"]
@@ -80,31 +78,18 @@ def test_every_kind_is_demonstrated() -> None:
 
 
 def test_examples_cover_all_three_access_levels() -> None:
-    levels = {
-        entry["role"]
-        for _, doc in OURS
-        if doc["kind"] == "PostgresUser"
-        for entry in doc["spec"].get("access", [])
-    }
+    levels = {entry["role"] for _, doc in OURS if doc["kind"] == "PostgresUser" for entry in doc["spec"].get("access", [])}
     assert levels == {"OWNER", "RW", "RO"}
 
 
 def test_examples_cover_both_retention_policies() -> None:
-    policies = {
-        doc["spec"]["retentionPolicy"]
-        for _, doc in OURS
-        if "retentionPolicy" in doc["spec"]
-    }
+    policies = {doc["spec"]["retentionPolicy"] for _, doc in OURS if "retentionPolicy" in doc["spec"]}
     assert policies == {"RETAIN", "DROP"}
 
 
 def test_referenced_databases_exist_in_the_examples() -> None:
     """A dbRef pointing at nothing would fail on a real cluster."""
-    databases = {
-        (doc["metadata"]["namespace"], doc["metadata"]["name"])
-        for _, doc in OURS
-        if doc["kind"] == "PostgresDB"
-    }
+    databases = {(doc["metadata"]["namespace"], doc["metadata"]["name"]) for _, doc in OURS if doc["kind"] == "PostgresDB"}
     for name, doc in OURS:
         if doc["kind"] != "PostgresUser":
             continue
@@ -116,9 +101,7 @@ def test_referenced_databases_exist_in_the_examples() -> None:
 
 
 def test_referenced_instances_exist_in_the_examples() -> None:
-    instances = {
-        doc["metadata"]["name"] for _, doc in OURS if doc["kind"] == "PostgresInstance"
-    }
+    instances = {doc["metadata"]["name"] for _, doc in OURS if doc["kind"] == "PostgresInstance"}
     for name, doc in OURS:
         if doc["kind"] in {"PostgresInstance", "PostgresReplication"}:
             continue
@@ -134,9 +117,7 @@ def test_replication_examples_would_resolve() -> None:
     source - so the example would reach Pending rather than Failed.
     """
     instances = {
-        doc["metadata"]["name"]: parse_instance_spec(doc["spec"])
-        for _, doc in OURS
-        if doc["kind"] == "PostgresInstance"
+        doc["metadata"]["name"]: parse_instance_spec(doc["spec"]) for _, doc in OURS if doc["kind"] == "PostgresInstance"
     }
     databases = {
         (doc["metadata"]["namespace"], doc["metadata"]["name"]): parse_database_spec(doc["spec"])
@@ -167,6 +148,4 @@ def test_no_example_contains_a_literal_password() -> None:
                 if stripped.startswith(marker):
                     # Only key *names* and refs are allowed, not values.
                     value = stripped.split(":", 1)[1].strip()
-                    assert value in {"password", "PGPASSWORD", ""}, (
-                        f"{path.name} appears to contain a literal secret: {stripped}"
-                    )
+                    assert value in {"password", "PGPASSWORD", ""}, f"{path.name} appears to contain a literal secret: {stripped}"

@@ -55,9 +55,7 @@ async def test_the_publication_carries_what_both_servers_can_take(world: World) 
 async def test_a_held_back_table_keeps_the_sources_writes_working(world: World) -> None:
     """The point of NoReplicaIdentity: published, this UPDATE would be refused."""
     await world.run()
-    await world.on_source(
-        "INSERT INTO public.nokey VALUES ('a')", "UPDATE public.nokey SET v = 'b'", as_owner=True
-    )
+    await world.on_source("INSERT INTO public.nokey VALUES ('a')", "UPDATE public.nokey SET v = 'b'", as_owner=True)
 
 
 async def test_the_login_streams_through_rds_replication_and_reads_through_ro(world: World) -> None:
@@ -67,13 +65,15 @@ async def test_the_login_streams_through_rds_replication_and_reads_through_ro(wo
         await world.run(emulate=False)
     login = world.status["source"]["login"]
     async with world.pools.connection(world.source) as conn:
-        assert await fetch_scalar(
-            conn, sql.SQL("SELECT rolreplication FROM pg_roles WHERE rolname = %s"), (login,)
-        ) is False
+        assert await fetch_scalar(conn, sql.SQL("SELECT rolreplication FROM pg_roles WHERE rolname = %s"), (login,)) is False
 
     status = await world.run()
     assert status["created"] == {
-        "login": True, "secret": True, "publication": True, "slot": True, "subscription": True,
+        "login": True,
+        "secret": True,
+        "publication": True,
+        "slot": True,
+        "subscription": True,
     }
     assert set(status["grantedMemberships"]) == {"rds_replication", world.groups["readOnly"]}
 
@@ -135,9 +135,7 @@ async def test_losing_the_replica_identity_unpublishes_the_table(world: World) -
     assert "audit.events" not in await world.publication()
     assert world.excluded()["audit.events"] == "NoReplicaIdentity"
     assert "audit.events" not in status["publishedTables"]
-    await world.on_source(
-        "INSERT INTO audit.events VALUES (1, 'x')", "UPDATE audit.events SET kind = 'y'", as_owner=True
-    )
+    await world.on_source("INSERT INTO audit.events VALUES (1, 'x')", "UPDATE audit.events SET kind = 'y'", as_owner=True)
 
 
 async def test_a_changed_filter_is_reapplied_and_an_edited_one_restored(world: World) -> None:
@@ -148,9 +146,7 @@ async def test_a_changed_filter_is_reapplied_and_an_edited_one_restored(world: W
 
     # Someone edits it out of band; the next pass puts the spec's back.
     name = world.replication["status"]["source"]["publication"]
-    await world.on_source(
-        f"ALTER PUBLICATION {name} SET TABLE public.orders (id, region) WHERE (id > 99), audit.events"
-    )
+    await world.on_source(f"ALTER PUBLICATION {name} SET TABLE public.orders (id, region) WHERE (id > 99), audit.events")
     await world.run()
     assert "id > 10" in (await world.publication())["public.orders"][1]
     await world.run()
@@ -158,9 +154,7 @@ async def test_a_changed_filter_is_reapplied_and_an_edited_one_restored(world: W
 
 
 async def test_an_operand_the_server_cannot_convert_holds_back_only_its_table(world: World) -> None:
-    world.replication["spec"]["tables"][0]["rowFilter"] = {
-        "all": [{"column": "id", "op": "Eq", "value": "not-a-number"}]
-    }
+    world.replication["spec"]["tables"][0]["rowFilter"] = {"all": [{"column": "id", "op": "Eq", "value": "not-a-number"}]}
     status = await world.run()
     assert world.excluded()["public.orders"] == "InvalidRowFilter"
     assert status["publishedTables"] == ["audit.events"]
@@ -178,8 +172,12 @@ async def test_a_deleted_credentials_secret_is_regenerated_and_applied(world: Wo
     assert any("generated and applied a new password" in change for change in world.last_changes)
     login = status["source"]["login"]
     dsn = psycopg.conninfo.make_conninfo(
-        host=world.source.host, port=world.source.port, dbname=world.source_db,
-        user=login, password=new, sslmode=world.source.ssl_mode,
+        host=world.source.host,
+        port=world.source.port,
+        dbname=world.source_db,
+        user=login,
+        password=new,
+        sslmode=world.source.ssl_mode,
     )
     async with await psycopg.AsyncConnection.connect(dsn) as conn:
         assert (await (await conn.execute("SELECT current_user")).fetchone()) == (login,)
@@ -192,10 +190,7 @@ async def test_a_covering_index_does_not_widen_the_replica_identity(world: World
     then refuse every UPDATE and DELETE on the table - the failure the gate is
     there to prevent.
     """
-    table = (
-        "CREATE TABLE public.covering (id int, region text, note text, "
-        "PRIMARY KEY (id) INCLUDE (region))"
-    )
+    table = "CREATE TABLE public.covering (id int, region text, note text, PRIMARY KEY (id) INCLUDE (region))"
     await world.on_source(table, as_owner=True)
     await world.on_target(table, as_owner=True)
     world.replication["spec"]["tables"].append(
@@ -225,9 +220,7 @@ async def test_a_covering_index_does_not_widen_the_replica_identity(world: World
     status = await world.run()
     assert "public.covering" in status["publishedTables"]
     await world.on_source("UPDATE public.covering SET note = 'z'", as_owner=True)
-    await world.eventually(
-        "SELECT note FROM public.covering WHERE id = 1", "z", "the update to reach the target"
-    )
+    await world.eventually("SELECT note FROM public.covering WHERE id = 1", "z", "the update to reach the target")
 
 
 async def test_a_target_that_cannot_identify_rows_is_held_back(world: World) -> None:
@@ -244,9 +237,7 @@ async def test_a_target_that_cannot_identify_rows_is_held_back(world: World) -> 
 
 
 async def test_a_target_identity_the_publisher_never_sends_is_held_back(world: World) -> None:
-    await world.on_source(
-        "CREATE TABLE public.wide (id int PRIMARY KEY, region text NOT NULL, v text)", as_owner=True
-    )
+    await world.on_source("CREATE TABLE public.wide (id int PRIMARY KEY, region text NOT NULL, v text)", as_owner=True)
     await world.on_target(
         "CREATE TABLE public.wide (id int, region text NOT NULL, v text, PRIMARY KEY (id, region))",
         as_owner=True,
@@ -269,15 +260,11 @@ async def test_a_not_null_target_column_the_publication_cannot_fill_is_held_back
     assert "public.audited" not in status["publishedTables"]
 
     # A default is all the server needs to fill the column in by itself.
-    await world.on_target(
-        "ALTER TABLE public.audited ALTER COLUMN tenant SET DEFAULT 'house'", as_owner=True
-    )
+    await world.on_target("ALTER TABLE public.audited ALTER COLUMN tenant SET DEFAULT 'house'", as_owner=True)
     status = await world.run()
     assert "public.audited" in status["publishedTables"]
     await world.on_source("INSERT INTO public.audited VALUES (1, 'a')", as_owner=True)
-    await world.eventually(
-        "SELECT tenant FROM public.audited WHERE id = 1", "house", "the insert to reach the target"
-    )
+    await world.eventually("SELECT tenant FROM public.audited WHERE id = 1", "house", "the insert to reach the target")
 
 
 async def test_a_provided_login_is_used_and_left_in_place(world: World, unique: str) -> None:
@@ -301,9 +288,7 @@ async def test_a_provided_login_is_used_and_left_in_place(world: World, unique: 
         assert f"{world.groups['readOnly']} membership of {login}" in message
         world.replication.pop("status")
         async with world.pools.connection(world.source) as conn:
-            assert await fetch_scalar(
-                conn, sql.SQL("SELECT count(*) FROM pg_roles WHERE rolname = %s"), (login,)
-            ) == 1
+            assert await fetch_scalar(conn, sql.SQL("SELECT count(*) FROM pg_roles WHERE rolname = %s"), (login,)) == 1
             assert not await fetch_scalar(
                 conn, sql.SQL("SELECT pg_has_role(%s, %s, 'MEMBER')"), (login, world.groups["readOnly"])
             )
@@ -311,9 +296,7 @@ async def test_a_provided_login_is_used_and_left_in_place(world: World, unique: 
         superuser_execute(f'DROP ROLE IF EXISTS "{login}"')
 
 
-async def test_switching_to_a_provided_login_spares_it_and_removes_the_generated_one(
-    world: World, unique: str
-) -> None:
+async def test_switching_to_a_provided_login_spares_it_and_removes_the_generated_one(world: World, unique: str) -> None:
     """credentialsSecretRef can be added to a live replication; both logins must be handled.
 
     The provided role and its Secret are the user's, whatever an earlier pass
@@ -344,16 +327,12 @@ async def test_switching_to_a_provided_login_spares_it_and_removes_the_generated
             )
         # Streaming survived the swap.
         await world.on_source("INSERT INTO audit.events VALUES (9, 'swapped')", as_owner=True)
-        await world.eventually(
-            "SELECT kind FROM audit.events WHERE id = 9", "swapped", "the insert to reach the target"
-        )
+        await world.eventually("SELECT kind FROM audit.events WHERE id = 9", "swapped", "the insert to reach the target")
 
         await teardown_replication(world.ctx, world.replication)
         world.replication.pop("status")
         async with world.pools.connection(world.source) as conn:
-            assert await fetch_scalar(
-                conn, sql.SQL("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = %s)"), (login,)
-            )
+            assert await fetch_scalar(conn, sql.SQL("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = %s)"), (login,))
         assert world.k8s.core.get(NS, "swap-login") is not None
     finally:
         superuser_execute(f'DROP ROLE IF EXISTS "{login}"')
@@ -373,9 +352,7 @@ async def test_teardown_removes_what_it_created_and_keeps_the_target(world: Worl
         assert not await fetch_scalar(
             conn, sql.SQL("SELECT EXISTS (SELECT 1 FROM pg_publication WHERE pubname = %s)"), (publication,)
         )
-        assert not await fetch_scalar(
-            conn, sql.SQL("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = %s)"), (login,)
-        )
+        assert not await fetch_scalar(conn, sql.SQL("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = %s)"), (login,))
     assert world.k8s.core.get(OPERATOR_NS, status["credentialsSecret"]["name"]) is None
     async with world.pools.connection(world.target, world.target_db) as conn:
         assert await fetch_scalar(conn, sql.SQL("SELECT count(*) FROM public.orders")) == 1
@@ -422,9 +399,7 @@ async def _exists(world: World, catalog: str, column: str, name: str, *, databas
         return bool(
             await fetch_scalar(
                 conn,
-                sql.SQL("SELECT EXISTS (SELECT 1 FROM {} WHERE {} = %s)").format(
-                    sql.Identifier(catalog), sql.Identifier(column)
-                ),
+                sql.SQL("SELECT EXISTS (SELECT 1 FROM {} WHERE {} = %s)").format(sql.Identifier(catalog), sql.Identifier(column)),
                 (name,),
             )
         )
@@ -481,9 +456,7 @@ async def test_a_login_from_a_pass_that_failed_after_making_it_is_torn_down(
     assert not await _exists(world, "pg_roles", "rolname", login)
 
 
-async def test_a_recreated_publication_does_not_blank_what_status_recorded(
-    world: World, monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def test_a_recreated_publication_does_not_blank_what_status_recorded(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     """Recording one object must not erase another's record - teardown needs them all."""
     await world.run()
     login = world.status["source"]["login"]
@@ -501,9 +474,7 @@ async def test_a_recreated_publication_does_not_blank_what_status_recorded(
     assert world.status["target"].get("subscriptionOid") == oid
 
 
-async def test_a_converged_pass_reads_the_publication_once(
-    world: World, monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def test_a_converged_pass_reads_the_publication_once(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     """It runs every minute for every replication: once, plus a read-back only after a change."""
     await world.run()
     reads = 0
@@ -687,9 +658,7 @@ async def test_a_pass_that_can_never_succeed_creates_nothing(world: World) -> No
         assert "status" not in world.replication
         login = replication_names(NS, world.replication["metadata"]["name"]).login
         async with world.pools.connection(world.source) as conn:
-            assert not await fetch_scalar(
-                conn, sql.SQL("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = %s)"), (login,)
-            )
+            assert not await fetch_scalar(conn, sql.SQL("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = %s)"), (login,))
     finally:
         await world.on_source(f"DROP PUBLICATION {taken}")
 
@@ -707,8 +676,7 @@ async def test_an_existing_publication_is_not_taken_over(world: World) -> None:
 async def test_a_partitioned_table_publishes_its_root(world: World) -> None:
     await world.on_source(
         "CREATE TABLE public.readings (id int, at date, PRIMARY KEY (id, at)) PARTITION BY RANGE (at)",
-        "CREATE TABLE public.readings_2026 PARTITION OF public.readings "
-        "FOR VALUES FROM ('2026-01-01') TO ('2027-01-01')",
+        "CREATE TABLE public.readings_2026 PARTITION OF public.readings FOR VALUES FROM ('2026-01-01') TO ('2027-01-01')",
         as_owner=True,
     )
     await world.on_target(
@@ -719,8 +687,7 @@ async def test_a_partitioned_table_publishes_its_root(world: World) -> None:
     # Without publishViaPartitionRoot, changes arrive under the leaf's name.
     assert world.excluded()["public.readings"] == "TargetTableMissing"
     await world.on_target(
-        "CREATE TABLE public.readings_2026 PARTITION OF public.readings "
-        "FOR VALUES FROM ('2026-01-01') TO ('2027-01-01')",
+        "CREATE TABLE public.readings_2026 PARTITION OF public.readings FOR VALUES FROM ('2026-01-01') TO ('2027-01-01')",
         as_owner=True,
     )
     status = await world.run()
@@ -728,27 +695,20 @@ async def test_a_partitioned_table_publishes_its_root(world: World) -> None:
     assert "public.readings_2026" not in status["publishedTables"]
 
 
-
 async def test_a_deferrable_primary_key_is_no_replica_identity(world: World) -> None:
     """PostgreSQL never uses a DEFERRABLE key as the identity, so published, this UPDATE would fail."""
-    await world.on_source(
-        "CREATE TABLE public.deferred (id int PRIMARY KEY DEFERRABLE, v text)", as_owner=True
-    )
+    await world.on_source("CREATE TABLE public.deferred (id int PRIMARY KEY DEFERRABLE, v text)", as_owner=True)
     await world.on_target("CREATE TABLE public.deferred (id int PRIMARY KEY, v text)", as_owner=True)
     status = await world.run()
     assert world.excluded()["public.deferred"] == "NoReplicaIdentity"
     assert "public.deferred" not in status["publishedTables"]
-    await world.on_source(
-        "INSERT INTO public.deferred VALUES (1, 'a')", "UPDATE public.deferred SET v = 'b'", as_owner=True
-    )
+    await world.on_source("INSERT INTO public.deferred VALUES (1, 'a')", "UPDATE public.deferred SET v = 'b'", as_owner=True)
 
 
 async def test_a_deferrable_primary_key_on_the_target_identifies_no_row(world: World) -> None:
     """The apply worker passes over it too, and would stop the whole subscription."""
     await world.on_source("CREATE TABLE public.deferred (id int PRIMARY KEY, v text)", as_owner=True)
-    await world.on_target(
-        "CREATE TABLE public.deferred (id int PRIMARY KEY DEFERRABLE, v text)", as_owner=True
-    )
+    await world.on_target("CREATE TABLE public.deferred (id int PRIMARY KEY DEFERRABLE, v text)", as_owner=True)
     status = await world.run()
     assert world.excluded()["public.deferred"] == "TargetNoReplicaIdentity"
     assert "public.deferred" not in status["publishedTables"]
@@ -759,15 +719,11 @@ async def test_replica_identity_full_takes_no_column_list(world: World) -> None:
     table = "CREATE TABLE public.wholerow (id int, v text)"
     await world.on_source(table, "ALTER TABLE public.wholerow REPLICA IDENTITY FULL", as_owner=True)
     await world.on_target(table, as_owner=True)
-    world.replication["spec"]["tables"].append(
-        {"schema": "public", "name": "wholerow", "columns": ["id", "v"]}
-    )
+    world.replication["spec"]["tables"].append({"schema": "public", "name": "wholerow", "columns": ["id", "v"]})
     status = await world.run()
     assert world.excluded()["public.wholerow"] == "ColumnListMissesIdentity"
     assert "public.wholerow" not in status["publishedTables"]
-    await world.on_source(
-        "INSERT INTO public.wholerow VALUES (1, 'a')", "UPDATE public.wholerow SET v = 'b'", as_owner=True
-    )
+    await world.on_source("INSERT INTO public.wholerow VALUES (1, 'a')", "UPDATE public.wholerow SET v = 'b'", as_owner=True)
 
     world.replication["spec"]["tables"].pop()
     status = await world.run()
@@ -807,6 +763,4 @@ async def test_a_generated_column_in_a_full_identity_is_held_back_on_18(world: W
         return
     assert world.excluded()["public.derived"] == "GeneratedColumnInIdentity"
     assert "public.derived" not in status["publishedTables"]
-    await world.on_source(
-        "INSERT INTO public.derived (id, a) VALUES (1, 1)", "UPDATE public.derived SET a = 2", as_owner=True
-    )
+    await world.on_source("INSERT INTO public.derived (id, a) VALUES (1, 1)", "UPDATE public.derived SET a = 2", as_owner=True)

@@ -19,7 +19,7 @@ export function SchemaTable({ database }) {
 
   return (
     <Table.ScrollContainer minWidth={640} type="native">
-      <Table verticalSpacing="xs" fz="sm">
+      <Table verticalSpacing="xs">
         <Table.Thead>
           <Table.Tr>
             <Table.Th>Schema</Table.Th>

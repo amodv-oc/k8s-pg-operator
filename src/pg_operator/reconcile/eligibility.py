@@ -143,9 +143,7 @@ class Verdict:
         must go regardless: two subscriptions writing one table is the conflict
         the check exists to end.
         """
-        return self.carried and all(
-            issue.side == "target" and issue.reason != TABLE_TARGETED_TWICE for issue in self.issues
-        )
+        return self.carried and all(issue.side == "target" and issue.reason != TABLE_TARGETED_TWICE for issue in self.issues)
 
 
 def candidates(spec: ReplicationSpec, source: dict[str, SourceTable]) -> list[Candidate]:
@@ -172,9 +170,7 @@ def candidates(spec: ReplicationSpec, source: dict[str, SourceTable]) -> list[Ca
                 continue
             found[table.qualified] = Candidate(table.schema, table.name)
     for entry in spec.tables:
-        found[entry.qualified] = Candidate(
-            entry.schema_, entry.name, tuple(entry.columns), entry.row_filter, explicit=True
-        )
+        found[entry.qualified] = Candidate(entry.schema_, entry.name, tuple(entry.columns), entry.row_filter, explicit=True)
     return [found[key] for key in sorted(found)]
 
 
@@ -259,17 +255,11 @@ def judge(
             )
         )
     filter_columns = candidate.row_filter.columns if candidate.row_filter else frozenset()
-    unknown = sorted(
-        column
-        for column in {*candidate.columns, *filter_columns}
-        if column not in source.columns
-    )
+    unknown = sorted(column for column in {*candidate.columns, *filter_columns} if column not in source.columns)
     if unknown:
         generated = [column for column in unknown if column in source.generated]
         detail = f" ({', '.join(generated)} generated, which cannot be published)" if generated else ""
-        issues.append(
-            _source(UNKNOWN_COLUMN, f"{q} has no publishable column(s) {', '.join(unknown)}{detail}")
-        )
+        issues.append(_source(UNKNOWN_COLUMN, f"{q} has no publishable column(s) {', '.join(unknown)}{detail}"))
 
     if source.kind == "p" and not via_root and (candidate.columns or candidate.row_filter):
         # Each leaf would be published under its own (empty) filter and column
@@ -285,11 +275,7 @@ def judge(
     if keyed:
         # Only what the publication carries is checked: a leaf held back above
         # is never published, so the source enforces nothing on it.
-        members = (
-            tuple(leaf for leaf in source.leaves if _publishable(leaf))
-            if source.kind == "p"
-            else (source,)
-        )
+        members = tuple(leaf for leaf in source.leaves if _publishable(leaf)) if source.kind == "p" else (source,)
         issues.extend(
             _identity_issues(
                 candidate,
@@ -330,9 +316,7 @@ def judge(
     warnings: list[Issue] = []
     # A column the source lacks is already reported as unknown; counting it
     # missing on the target too would give one typo two causes.
-    published_columns = tuple(
-        column for column in candidate.columns or source.columns if column in source.columns
-    )
+    published_columns = tuple(column for column in candidate.columns or source.columns if column in source.columns)
     relations = target_relations(source, via_root=via_root)
     blockers: list[str] = []
     for relation in relations:
@@ -354,15 +338,10 @@ def judge(
             issues.append(
                 _target(
                     TARGET_COLUMNS_MISSING,
-                    f"{relation.qualified} on the target lacks published column(s) "
-                    f"{', '.join(missing)} (or has them generated)",
+                    f"{relation.qualified} on the target lacks published column(s) {', '.join(missing)} (or has them generated)",
                 )
             )
-        if (
-            copy_data
-            and relation.qualified not in subscribed
-            and relation.qualified in target_nonempty
-        ):
+        if copy_data and relation.qualified not in subscribed and relation.qualified in target_nonempty:
             issues.append(
                 _target(
                     TARGET_TABLE_NOT_EMPTY,
@@ -380,9 +359,7 @@ def judge(
                     "table's owner",
                 )
             )
-        required = sorted(
-            column for column in target.required_columns if column not in published_columns
-        )
+        required = sorted(column for column in target.required_columns if column not in published_columns)
         if required:
             issues.append(
                 _target(
@@ -400,9 +377,7 @@ def judge(
         differing = [
             f"{column} {source.columns[column]} -> {target.columns[column]}"
             for column in published_columns
-            if column in target.columns
-            and column in source.columns
-            and source.columns[column] != target.columns[column]
+            if column in target.columns and column in source.columns and source.columns[column] != target.columns[column]
         ]
         if differing:
             warnings.append(
@@ -519,9 +494,7 @@ def _identity_issues(
             # sets, and a virtual one can never be published at all. With a
             # column list the server checks coverage instead, which
             # ColumnListMissesIdentity below already reports.
-            in_identity = (
-                member.generated if member.replica_identity == "f" else identity & member.generated
-            )
+            in_identity = member.generated if member.replica_identity == "f" else identity & member.generated
             if in_identity:
                 issues.append(
                     _source(

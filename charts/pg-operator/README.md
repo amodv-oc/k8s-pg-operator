@@ -1,7 +1,7 @@
 # pg-operator
 
 Kubernetes operator that manages databases, roles and grants on **external**
-PostgreSQL servers — typically Amazon RDS — from `PostgresInstance`,
+PostgreSQL servers (typically Amazon RDS) from `PostgresInstance`,
 `PostgresDB` and `PostgresUser` custom resources.
 
 Full documentation: the [repository README](../../README.md).
@@ -59,7 +59,7 @@ This is intentional: an accidental CRD deletion would take every
 | `image.pullPolicy` | `IfNotPresent` | |
 | `ui.image.repository` | `ghcr.io/amodv-oc/k8s-pg-operator-ui` | Same pipeline, same tags |
 | `ui.image.tag` / `.digest` / `.pullPolicy` | `""` / `""` / `IfNotPresent` | As above |
-| `imagePullSecrets` | `[]` | Needed only if the packages are private — see below |
+| `imagePullSecrets` | `[]` | Needed only if the packages are private; see below |
 
 Both images are published to GHCR by the `image` job in `.github/workflows/ci.yaml`,
 tagged with the branch, the long commit SHA, `latest` on `main`, and the semver
@@ -83,11 +83,11 @@ imagePullSecrets:
 | Key | Default | Description |
 | --- | --- | --- |
 | `watchNamespaces` | `[]` | Namespaces to watch for `PostgresDB`/`PostgresUser`. Empty watches all. `PostgresInstance` is cluster-scoped and always watched cluster-wide |
-| `replicaCount` | `1` | Only one reconciler may be active — see peering |
+| `replicaCount` | `1` | Only one reconciler may be active; see peering |
 | `peering.enabled` | `false` | kopf peering; **required** for more than one replica |
 | `peering.name` | `""` | Defaults to the release fullname |
 | `nodeSelector`, `tolerations`, `affinity`, `topologySpreadConstraints` | `{}` / `[]` | |
-| `priorityClassName` | — | |
+| `priorityClassName` | - | |
 | `terminationGracePeriodSeconds` | `30` | |
 
 The Deployment uses the `Recreate` strategy: a rolling update would briefly run
@@ -163,7 +163,7 @@ The API is read-only and never returns credential values.
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `ui.enabled` | `true` | Runs as a third container in the operator pod. **Requires `api.enabled`** — the chart refuses to render otherwise |
+| `ui.enabled` | `true` | Runs as a third container in the operator pod. **Requires `api.enabled`**: the chart refuses to render otherwise |
 | `ui.port` | `8081` | nginx serves the bundle here and proxies `/api/v1`, `/readyz`, `/healthz` and `/docs` to `127.0.0.1:8000` |
 | `ui.config.clusterLabel` | `""` | Shown in the header, so two tabs on two clusters are distinguishable |
 | `ui.config.refreshIntervalMs` | `10000` | Poll interval; below `api.cacheTtl` it buys nothing |
@@ -176,7 +176,7 @@ Because the proxy target is loopback inside the same pod the browser is
 same-origin: `api.corsOrigins` stays empty and no NetworkPolicy egress rule is
 needed. The dashboard mounts no service-account token.
 
-It inherits the API's exposure model — read-only, and it never returns a
+It inherits the API's exposure model: read-only, and it never returns a
 credential value, but it enumerates database, role and Secret names, and
 neither it nor the API authenticates. Gate it at the ingress.
 
@@ -200,7 +200,7 @@ pod instead.
 | --- | --- | --- |
 | `podSecurityContext` | non-root 65532, `RuntimeDefault` seccomp | |
 | `containerSecurityContext` | read-only root, no privilege escalation, all caps dropped | |
-| `tmpSizeLimit` | `16Mi` | In-memory scratch for CA bundles read from Secrets — libpq needs `sslrootcert` as a file path |
+| `tmpSizeLimit` | `16Mi` | In-memory scratch for CA bundles read from Secrets, because libpq needs `sslrootcert` as a file path |
 | `podDisruptionBudget.*` | disabled | |
 | `networkPolicy.enabled` | `false` | |
 | `networkPolicy.apiIngressFrom` / `.uiIngressFrom` / `.metricsIngressFrom` | `[]` | Who may reach the API / dashboard / metrics |
@@ -237,7 +237,7 @@ instances:
 ```
 
 These carry `helm.sh/resource-policy: keep`, so uninstalling the chart does not
-delete them — and therefore cannot trigger a `DROP` retention policy.
+delete them, and therefore cannot trigger a `DROP` retention policy.
 
 ### Extension points
 
@@ -256,7 +256,7 @@ helm uninstall pg-operator --namespace pg-operator
 
 Removing the operator does not touch any database. `PostgresDB` and
 `PostgresUser` objects keep their finalizers, so they will not delete while the
-operator is gone — delete them *before* uninstalling if you want their
+operator is gone. Delete them *before* uninstalling if you want their
 retention policies applied.
 
 The CRDs are not removed by `helm uninstall`. To remove them (which deletes

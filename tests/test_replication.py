@@ -51,9 +51,7 @@ def test_exhausted_slots_matter_only_once_wal_is_logical() -> None:
 
 
 def test_no_wal_senders_is_named() -> None:
-    assert replace(READY, max_wal_senders=0).issues() == [
-        "max_wal_senders is 0, so no subscriber can connect"
-    ]
+    assert replace(READY, max_wal_senders=0).issues() == ["max_wal_senders is 0, so no subscriber can connect"]
 
 
 def test_a_server_that_cannot_subscribe_can_still_publish() -> None:

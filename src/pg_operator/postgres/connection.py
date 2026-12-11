@@ -146,9 +146,7 @@ class PoolRegistry:
             return pool
 
     @contextlib.asynccontextmanager
-    async def connection(
-        self, endpoint: Endpoint, dbname: str | None = None
-    ) -> AsyncIterator[AsyncConnection]:
+    async def connection(self, endpoint: Endpoint, dbname: str | None = None) -> AsyncIterator[AsyncConnection]:
         """Check out a connection to ``dbname`` (default: the maintenance database)."""
         target = dbname or endpoint.maintenance_database
         pool = await self._pool(endpoint, target)
@@ -166,9 +164,7 @@ class PoolRegistry:
             if isinstance(exc, PoolTimeout):
                 # Read before the diagnosis, which gives connections time to return.
                 stats = pool.get_stats()
-                saturated = (
-                    stats.get("pool_size", 0) >= pool.max_size and not stats.get("pool_available")
-                )
+                saturated = stats.get("pool_size", 0) >= pool.max_size and not stats.get("pool_available")
                 # The pool retries in the background and, when it gives up,
                 # says only that it ran out of time. The libpq error that
                 # explains *why* - a bad password, a missing database, a
@@ -190,8 +186,7 @@ class PoolRegistry:
                     ) from exc
                 detail = reason or detail
             raise ConnectionFailure(
-                f"cannot connect to {endpoint.host}:{endpoint.port}/{target} "
-                f"as {endpoint.username}: {detail}"
+                f"cannot connect to {endpoint.host}:{endpoint.port}/{target} as {endpoint.username}: {detail}"
             ) from exc
 
     async def _diagnose(self, endpoint: Endpoint, dbname: str) -> tuple[bool, str | None]:
@@ -212,7 +207,7 @@ class PoolRegistry:
         return True, None
 
     async def close_database(self, instance: str, dbname: str) -> None:
-        """Drop the pool for one database — required before DROP DATABASE."""
+        """Drop the pool for one database; required before DROP DATABASE."""
         async with self._lock:
             entry = self._pools.pop((instance, dbname), None)
         if entry is not None:

@@ -1,8 +1,9 @@
 import { Button, Group, Select, Text, TextInput } from '@mantine/core'
-import { IconFilterOff, IconSearch } from '@tabler/icons-react'
+import { FunnelSimpleXIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 
 /**
- * A list's filter strip.
+ * A list's filter strip: fields with their caps labels above, 42px tall, and
+ * a quiet button that clears them.
  *
  * `summary` is the row count, pushed to the far end: a filtered table has to
  * say how much it is hiding, or a narrow filter reads as an empty cluster.
@@ -15,41 +16,36 @@ export function FilterBar({ fields, filters, summary }) {
           <Select
             key={field.name}
             label={field.label}
-            placeholder={field.placeholder ?? 'any'}
+            placeholder={field.placeholder ?? 'Any'}
             data={field.options}
             value={filters.values[field.name] || null}
             onChange={(value) => filters.set(field.name, value ?? '')}
             clearable
-            size="sm"
             w={field.width ?? 170}
           />
         ) : (
           <TextInput
             key={field.name}
             label={field.label}
-            placeholder={field.placeholder ?? 'any'}
-            leftSection={<IconSearch size={14} />}
+            placeholder={field.placeholder ?? 'Any'}
+            leftSection={<MagnifyingGlassIcon size={16} />}
             value={filters.values[field.name]}
             onChange={(event) => filters.set(field.name, event.currentTarget.value)}
-            size="sm"
             w={field.width ?? 170}
           />
         ),
       )}
       <Button
-        variant="outline"
-        color="gray"
-        size="sm"
-        leftSection={<IconFilterOff size={14} />}
+        variant="default"
+        h={42}
+        leftSection={<FunnelSimpleXIcon size={16} />}
         onClick={filters.clear}
         disabled={!filters.active}
-        c={filters.active ? 'var(--pgop-accent)' : undefined}
-        style={filters.active ? { borderColor: 'var(--pgop-accent)' } : undefined}
       >
-        Clear
+        Clear filters
       </Button>
       {summary && (
-        <Text fz="sm" c="dimmed" className="pgop-numeric" ml="auto" pb={7}>
+        <Text fz="sm" c="dimmed" className="pgop-numeric" ml="auto" pb={10}>
           {summary}
         </Text>
       )}

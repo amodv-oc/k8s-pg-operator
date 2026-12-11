@@ -67,9 +67,7 @@ class ResourceLocks:
         self._locks: dict[tuple[str, str, str], tuple[asyncio.Lock, int]] = {}
 
     @contextlib.asynccontextmanager
-    async def hold(
-        self, kind: str, namespace: str | None, name: str
-    ) -> AsyncIterator[None]:
+    async def hold(self, kind: str, namespace: str | None, name: str) -> AsyncIterator[None]:
         key = (kind, namespace or "", name)
         lock, holders = self._locks.get(key) or (asyncio.Lock(), 0)
         self._locks[key] = (lock, holders + 1)
@@ -109,9 +107,7 @@ class ReconcileContext:
 
     # -- instance resolution ------------------------------------------------
 
-    async def load_instance_spec(
-        self, name: str, *, for_namespace: str | None = None
-    ) -> tuple[InstanceSpec, int]:
+    async def load_instance_spec(self, name: str, *, for_namespace: str | None = None) -> tuple[InstanceSpec, int]:
         """Read and validate a PostgresInstance without connecting to it.
 
         Enforces the ``allowedNamespaces`` gate. Used on its own by the
@@ -122,9 +118,7 @@ class ReconcileContext:
         try:
             spec = parse_instance_spec(obj.get("spec") or {})
         except Exception as exc:
-            raise ConfigurationError(
-                f"PostgresInstance {name!r} has an invalid spec: {exc}"
-            ) from exc
+            raise ConfigurationError(f"PostgresInstance {name!r} has an invalid spec: {exc}") from exc
         generation = int((obj.get("metadata") or {}).get("generation") or 0)
 
         if for_namespace and not spec.permits_namespace(for_namespace):
@@ -169,12 +163,8 @@ class ReconcileContext:
         """Read the superuser Secret (and CA bundle) into an ``Endpoint``."""
         ref = spec.credentials_secret_ref
         namespace = ref.resolve_namespace(self.settings.operator_namespace)
-        username = (
-            await read_secret_key(self.k8s, namespace, ref.name, ref.username_key)
-        ).decode()
-        password = (
-            await read_secret_key(self.k8s, namespace, ref.name, ref.password_key)
-        ).decode()
+        username = (await read_secret_key(self.k8s, namespace, ref.name, ref.username_key)).decode()
+        password = (await read_secret_key(self.k8s, namespace, ref.name, ref.password_key)).decode()
 
         ca_path: str | None = None
         if spec.ssl_root_cert_secret_ref is not None:
@@ -218,7 +208,7 @@ class ReconcileContext:
         return info
 
     def invalidate(self, instance: str) -> None:
-        """Forget cached capability data — used when an instance spec changes.
+        """Forget cached capability data; called when an instance spec changes.
 
         Scoped to the one instance: a spec change on one server must not force
         every other server to be re-probed.
@@ -230,9 +220,7 @@ class ReconcileContext:
     # -- connections --------------------------------------------------------
 
     @contextlib.asynccontextmanager
-    async def connect(
-        self, instance: ResolvedInstance, database: str | None = None
-    ) -> AsyncIterator[AsyncConnection]:
+    async def connect(self, instance: ResolvedInstance, database: str | None = None) -> AsyncIterator[AsyncConnection]:
         """Connect to ``database``, or the instance's maintenance database."""
         async with self.pools.connection(instance.endpoint, database) as conn:
             yield conn
@@ -257,10 +245,7 @@ class _ContextHolder:
 
     def get(self) -> ReconcileContext:
         if self._context is None:
-            raise ConnectionFailure(
-                "reconcile context is not initialised; the operator startup "
-                "handler has not run"
-            )
+            raise ConnectionFailure("reconcile context is not initialised; the operator startup handler has not run")
         return self._context
 
     def clear(self) -> None:

@@ -1,6 +1,7 @@
 import { Anchor, Table, Text } from '@mantine/core'
 import { Link } from 'react-router-dom'
 
+import { EMPTY } from '../lib/format'
 import { accessTone } from '../lib/phase'
 import { NoRows } from './NoRows'
 import { Pill } from './Pill'
@@ -22,7 +23,7 @@ export function GrantsTable({ grants }) {
 
   return (
     <Table.ScrollContainer minWidth={520} type="native">
-      <Table verticalSpacing="xs" fz="sm">
+      <Table verticalSpacing="xs">
         <Table.Thead>
           <Table.Tr>
             <Table.Th>Database</Table.Th>
@@ -54,7 +55,7 @@ export function GrantsTable({ grants }) {
                   </Anchor>
                 ) : (
                   <Text c="dimmed" fz="sm">
-                    —
+                    {EMPTY}
                   </Text>
                 )}
               </Table.Td>

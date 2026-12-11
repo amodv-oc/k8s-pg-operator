@@ -64,9 +64,7 @@ async def execute(
         raise ReconcileFailure(f"`{rendered}` failed: {_terse(exc)}") from exc
 
 
-async def fetch_all(
-    conn: AsyncConnection, statement: Statement, params: Any = None
-) -> list[tuple[Any, ...]]:
+async def fetch_all(conn: AsyncConnection, statement: Statement, params: Any = None) -> list[tuple[Any, ...]]:
     try:
         async with conn.cursor() as cur:
             await cur.execute(statement, params)
@@ -75,9 +73,7 @@ async def fetch_all(
         raise ReconcileFailure(f"query failed: {_terse(exc)}") from exc
 
 
-async def fetch_one(
-    conn: AsyncConnection, statement: Statement, params: Any = None
-) -> tuple[Any, ...] | None:
+async def fetch_one(conn: AsyncConnection, statement: Statement, params: Any = None) -> tuple[Any, ...] | None:
     try:
         async with conn.cursor() as cur:
             await cur.execute(statement, params)
@@ -86,16 +82,12 @@ async def fetch_one(
         raise ReconcileFailure(f"query failed: {_terse(exc)}") from exc
 
 
-async def fetch_scalar(
-    conn: AsyncConnection, statement: Statement, params: Any = None
-) -> Any:
+async def fetch_scalar(conn: AsyncConnection, statement: Statement, params: Any = None) -> Any:
     row = await fetch_one(conn, statement, params)
     return row[0] if row else None
 
 
-async def fetch_column(
-    conn: AsyncConnection, statement: Statement, params: Any = None
-) -> list[Any]:
+async def fetch_column(conn: AsyncConnection, statement: Statement, params: Any = None) -> list[Any]:
     return [row[0] for row in await fetch_all(conn, statement, params)]
 
 

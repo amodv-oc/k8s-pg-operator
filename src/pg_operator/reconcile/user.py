@@ -13,7 +13,7 @@ left alone instead of being stripped on the next pass.
 Credentials: the password is generated once and then reused from the Secret the
 operator wrote, so a steady-state reconcile performs no credential write. If the
 Secret has been deleted the password is unrecoverable, so a fresh one is
-generated and applied with ``ALTER ROLE`` — self-healing, not scheduled
+generated and applied with ``ALTER ROLE``: self-healing, not scheduled
 rotation, which this iteration does not implement.
 """
 
@@ -121,9 +121,7 @@ class UserResult:
         return f"{self.username} in sync with {len(self.grants)} grant(s)"
 
 
-async def reconcile_user(
-    ctx: ReconcileContext, obj: dict[str, Any]
-) -> tuple[UserResult, ResolvedInstance]:
+async def reconcile_user(ctx: ReconcileContext, obj: dict[str, Any]) -> tuple[UserResult, ResolvedInstance]:
     """Converge one PostgresUser: role, memberships, Secret and PushSecret."""
     meta = obj.get("metadata") or {}
     namespace = str(meta.get("namespace"))
@@ -144,9 +142,7 @@ async def reconcile_user(
     result.secret_namespace = secret_namespace
     result.secret_name = secret_name
 
-    password, password_source = await _resolve_password(
-        ctx, spec, namespace, secret_namespace, secret_name
-    )
+    password, password_source = await _resolve_password(ctx, spec, namespace, secret_namespace, secret_name)
 
     # -- postgres -----------------------------------------------------------
     async with ctx.connect(instance) as conn:
@@ -169,9 +165,7 @@ async def reconcile_user(
         await _apply_default_roles(conn, username, result, existing_status)
 
         observed_params = await pgroles.get_role_parameters(conn, username)
-        param_changes = await pgroles.set_role_parameters(
-            conn, username, spec.parameters, observed_params
-        )
+        param_changes = await pgroles.set_role_parameters(conn, username, spec.parameters, observed_params)
         result.changes.extend(param_changes)
 
     # -- kubernetes ---------------------------------------------------------
@@ -213,7 +207,7 @@ async def _resolve_grants(
 ) -> list[Grant]:
     """Turn each ``spec.access`` entry into a concrete group role.
 
-    The referenced PostgresDB must live on the same instance — a grant cannot
+    The referenced PostgresDB must live on the same instance: a grant cannot
     span PostgreSQL clusters, and silently ignoring the mismatch would leave a
     user believing they had access they do not have.
     """
@@ -235,14 +229,9 @@ async def _resolve_grants(
         try:
             db_spec = parse_database_spec(db_obj.get("spec") or {})
             database = db_spec.resolve_database_name(str(db_obj["metadata"]["name"]))
-            group_roles = GroupRoles.from_mapping(
-                db_spec.resolve_role_names(database, instance.spec.role_prefix)
-            )
+            group_roles = GroupRoles.from_mapping(db_spec.resolve_role_names(database, instance.spec.role_prefix))
         except ValueError as exc:
-            raise ConfigurationError(
-                f"PostgresDB {ref_namespace}/{access.db_ref.name} has an invalid "
-                f"spec: {exc}"
-            ) from exc
+            raise ConfigurationError(f"PostgresDB {ref_namespace}/{access.db_ref.name} has an invalid spec: {exc}") from exc
 
         if db_spec.instance_ref.name != spec.instance_ref.name:
             raise ConfigurationError(
@@ -270,19 +259,13 @@ async def _apply_memberships(
 ) -> None:
     """Converge group memberships against the previously recorded set."""
     desired = {grant.group_role for grant in result.grants}
-    previously_granted = {
-        Grant.from_status(entry).group_role
-        for entry in (existing_status.get("grants") or [])
-    } - {""}
+    previously_granted = {Grant.from_status(entry).group_role for entry in (existing_status.get("grants") or [])} - {""}
     held = await pgroles.memberships(conn, username)
 
     for group_role in sorted(desired - held):
         if not await pgroles.role_exists(conn, group_role):
             # The PostgresDB has not reconciled yet; retrying picks it up.
-            result.warnings.append(
-                f"group role {group_role} does not exist yet; waiting for its "
-                "PostgresDB to reconcile"
-            )
+            result.warnings.append(f"group role {group_role} does not exist yet; waiting for its PostgresDB to reconcile")
             continue
         await pgroles.grant_membership(conn, group_role, username)
         result.changes.append(f"granted {group_role}")
@@ -308,9 +291,7 @@ async def _apply_default_roles(
     # Whether to do this is the referenced PostgresDB's call, since it owns
     # the group roles and their default privileges.
     owner_grants = {
-        grant.database: grant.group_role
-        for grant in result.grants
-        if grant.level == ACCESS_OWNER and grant.set_role_for_owners
+        grant.database: grant.group_role for grant in result.grants if grant.level == ACCESS_OWNER and grant.set_role_for_owners
     }
     previous_owner_dbs = {
         Grant.from_status(entry).database
@@ -328,15 +309,12 @@ async def _apply_default_roles(
         # picks up the rest.
         if await db.get_database(conn, database) is None:
             result.warnings.append(
-                f"database {database} does not exist; waiting for PostgresDB "
-                f"{resources.get(database, database)} to converge"
+                f"database {database} does not exist; waiting for PostgresDB {resources.get(database, database)} to converge"
             )
             continue
         observed = await pgroles.get_role_parameters(conn, username, database)
         if observed.get("role") != group_role:
-            await pgroles.set_default_role_in_database(
-                conn, username, database, group_role
-            )
+            await pgroles.set_default_role_in_database(conn, username, database, group_role)
             result.changes.append(f"set default role in {database} to {group_role}")
 
     for database in sorted(previous_owner_dbs - owner_grants.keys()):
@@ -361,9 +339,7 @@ async def _resolve_password(
     """Return ``(password, source)`` where source is ``byo``, ``existing`` or ``generated``."""
     if spec.password_secret_ref is not None:
         ref = spec.password_secret_ref
-        data = await read_secret(
-            ctx.k8s, ref.resolve_namespace(namespace), ref.name
-        )
+        data = await read_secret(ctx.k8s, ref.resolve_namespace(namespace), ref.name)
         if ref.key not in data:
             available = ", ".join(sorted(data)) or "<none>"
             raise ConfigurationError(
@@ -393,7 +369,7 @@ async def _ensure_password(
 ) -> None:
     """Make the server's password agree with the credential we will publish.
 
-    ``password_matches`` returns ``None`` when the check is impossible — the
+    ``password_matches`` returns ``None`` when the check is impossible, the
     usual case on RDS, where ``pg_authid`` is not readable. A generated password
     is then applied anyway (the Secret was missing, so nothing else knows the
     old one), while a BYO or already-published password is left alone rather
@@ -412,9 +388,7 @@ async def _ensure_password(
     if source == "generated":
         await pgroles.set_password(conn, username, password)
         result.password_written = True
-        result.changes.append(
-            "credentials Secret was missing; generated and applied a new password"
-        )
+        result.changes.append("credentials Secret was missing; generated and applied a new password")
     elif source == "byo":
         await pgroles.set_password(conn, username, password)
         result.password_written = True
@@ -529,13 +503,11 @@ async def _sync_push_secret(
         await _check_push_secret_health(ctx, result, push_name)
 
 
-async def _check_push_secret_health(
-    ctx: ReconcileContext, result: UserResult, push_name: str
-) -> None:
+async def _check_push_secret_health(ctx: ReconcileContext, result: UserResult, push_name: str) -> None:
     """Report a PushSecret that external-secrets could not sync.
 
     Without this the credential looks published while the external store never
-    received it — the failure would only be visible on the PushSecret itself.
+    received it, and the failure would only be visible on the PushSecret itself.
     """
     status = await push_secret_status(
         ctx.k8s,
@@ -553,9 +525,7 @@ async def _check_push_secret_health(
             )
 
 
-def _effective_push_secret(
-    spec: UserSpec, instance: ResolvedInstance
-) -> PushSecretSpec | None:
+def _effective_push_secret(spec: UserSpec, instance: ResolvedInstance) -> PushSecretSpec | None:
     """A user's own pushSecret wins; otherwise the instance-wide default applies."""
     if spec.push_secret is not None:
         return spec.push_secret
@@ -587,27 +557,18 @@ async def teardown_user(ctx: ReconcileContext, obj: dict[str, Any]) -> str:
     # Decide the policy from the specs alone. A RETAIN teardown touches nothing
     # on the server, so it must complete even while the server is unreachable
     # or its credentials Secret is missing.
-    instance_spec, _ = await ctx.load_instance_spec(
-        spec.instance_ref.name, for_namespace=namespace
-    )
+    instance_spec, _ = await ctx.load_instance_spec(spec.instance_ref.name, for_namespace=namespace)
     retention = effective_retention(spec.retention_policy, instance_spec.retention_policy)
 
     if retention != DROP:
         log.info("retention policy RETAIN: leaving role %s in place", username)
         return (
-            f"retained role {username} and Secret {secret_namespace}/{secret_name} "
-            f"on {instance_spec.host}:{instance_spec.port}"
+            f"retained role {username} and Secret {secret_namespace}/{secret_name} on {instance_spec.host}:{instance_spec.port}"
         )
 
     instance = await ctx.resolve_instance(spec.instance_ref.name, for_namespace=namespace)
 
-    databases = sorted(
-        {
-            Grant.from_status(entry).database
-            for entry in (existing_status.get("grants") or [])
-        }
-        - {""}
-    )
+    databases = sorted({Grant.from_status(entry).database for entry in (existing_status.get("grants") or [])} - {""})
 
     async with ctx.connect(instance) as conn:
         if not await pgroles.role_exists(conn, username):
@@ -662,9 +623,7 @@ async def teardown_user(ctx: ReconcileContext, obj: dict[str, Any]) -> str:
     return "; ".join(parts)
 
 
-async def _clear_user_in_database(
-    ctx: ReconcileContext, instance: ResolvedInstance, database: str, username: str
-) -> None:
+async def _clear_user_in_database(ctx: ReconcileContext, instance: ResolvedInstance, database: str, username: str) -> None:
     """``DROP OWNED BY`` inside one database, so DROP ROLE is not blocked.
 
     This removes the role's own grants and any objects it owns in that database.
@@ -699,18 +658,10 @@ def build_status(
     existing: dict[str, Any] | None,
     generation: int,
 ) -> dict[str, Any]:
-    conditions = [
-        st.reachable(
-            f"PostgreSQL {instance.server.version} at {instance.display}", generation
-        )
-    ]
+    conditions = [st.reachable(f"PostgreSQL {instance.server.version} at {instance.display}", generation)]
     if result.warnings:
-        conditions.append(
-            st.not_synced("PendingDependency", "; ".join(result.warnings), generation)
-        )
-        conditions.append(
-            st.not_ready("PendingDependency", "; ".join(result.warnings), generation)
-        )
+        conditions.append(st.not_synced("PendingDependency", "; ".join(result.warnings), generation))
+        conditions.append(st.not_ready("PendingDependency", "; ".join(result.warnings), generation))
     else:
         conditions.append(st.synced(result.message, generation))
         conditions.append(st.ready(result.message, generation))

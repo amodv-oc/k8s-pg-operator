@@ -211,9 +211,7 @@ async def resolve_replication(ctx: ReconcileContext, obj: dict[str, Any]) -> Res
     source, source_db, source_instance = await _resolve_end(
         ctx, spec.source.db_ref, namespace, side="source", for_namespace=namespace
     )
-    target, _, _ = await _resolve_end(
-        ctx, spec.target.db_ref, namespace, side="target", for_namespace=namespace
-    )
+    target, _, _ = await _resolve_end(ctx, spec.target.db_ref, namespace, side="target", for_namespace=namespace)
     if source.server == target.server:
         raise ConfigurationError(
             f"source {source.display} and target {target.display} are on the same "
@@ -227,9 +225,7 @@ async def resolve_replication(ctx: ReconcileContext, obj: dict[str, Any]) -> Res
     return Resolved(spec, source, target, source_db, source_instance, peers)
 
 
-def _refuse_moved_ends(
-    existing: dict[str, Any], *, source: ReplicationEnd, target: ReplicationEnd
-) -> None:
+def _refuse_moved_ends(existing: dict[str, Any], *, source: ReplicationEnd, target: ReplicationEnd) -> None:
     """Refuse an end that now resolves to a different database from the one in status.
 
     dbRef is immutable, but what it resolves to is not pinned by it: the
@@ -256,9 +252,7 @@ def _refuse_moved_ends(
         )
 
 
-async def reconcile_replication(
-    ctx: ReconcileContext, obj: dict[str, Any]
-) -> ReplicationResult:
+async def reconcile_replication(ctx: ReconcileContext, obj: dict[str, Any]) -> ReplicationResult:
     """Converge a PostgresReplication: the source's login and publication, the target's subscription."""
     meta = obj.get("metadata") or {}
     namespace = str(meta.get("namespace"))
@@ -267,9 +261,7 @@ async def reconcile_replication(
 
     # 1. Resolve both ends and refuse what can never work.
     resolved = await resolve_replication(ctx, obj)
-    spec, source, target, source_db = (
-        resolved.spec, resolved.source, resolved.target, resolved.source_db
-    )
+    spec, source, target, source_db = (resolved.spec, resolved.source, resolved.target, resolved.source_db)
     oid = (existing.get("target") or {}).get("subscriptionOid")
     result = ReplicationResult(
         source=source,
@@ -327,9 +319,7 @@ async def reconcile_replication(
         subscription = await sub.get_subscription(dst, result.names.subscription)
         publication = await pub.get_publication(src, result.names.publication)
         await _refuse_foreign_objects(src, spec, result, subscription, publication, marker=marker)
-        if subscription is None and not await sub.slots(
-            src, result.names.subscription, subscription_oid=None
-        ):
+        if subscription is None and not await sub.slots(src, result.names.subscription, subscription_oid=None):
             # A slot an earlier pass made is this replication's to adopt, not
             # one more that needs room.
             _require_free_slot(info, source)
@@ -339,8 +329,15 @@ async def reconcile_replication(
         # stops - part-way cannot hide it from teardown.
         await _ensure_publication(src, spec, result, publication, marker=marker, record=record)
         await _ensure_login(
-            ctx, src, spec, info, result,
-            namespace=namespace, name=name, marker=marker, read_group=groups["readOnly"],
+            ctx,
+            src,
+            spec,
+            info,
+            result,
+            namespace=namespace,
+            name=name,
+            marker=marker,
+            read_group=groups["readOnly"],
             record=record,
         )
 
@@ -359,11 +356,7 @@ async def reconcile_replication(
             for relation in target_relations(table, via_root=spec.publish_via_partition_root)
         }
         targets = await pub.describe_target_tables(dst, wanted)
-        subscribed = (
-            frozenset(await sub.subscribed_tables(dst, subscription.oid))
-            if subscription is not None
-            else frozenset()
-        )
+        subscribed = frozenset(await sub.subscribed_tables(dst, subscription.oid)) if subscription is not None else frozenset()
         # Only a table about to get an initial copy needs an empty target; the
         # rest are not even looked at. Each is read as its owner, never as the
         # managing role - see nonempty_tables.
@@ -371,11 +364,7 @@ async def reconcile_replication(
             frozenset(
                 await pub.nonempty_tables(
                     dst,
-                    (
-                        relation
-                        for relation in targets.values()
-                        if relation.qualified not in subscribed
-                    ),
+                    (relation for relation in targets.values() if relation.qualified not in subscribed),
                 )
             )
             if spec.copy_data
@@ -408,8 +397,17 @@ async def reconcile_replication(
         # 6. The subscription.
         published = await pub.published_relations(src, result.names.publication)
         await _converge_subscription(
-            ctx, obj, src, dst, spec, result, subscription, published,
-            source_instance=source_instance, existing=existing, marker=marker,
+            ctx,
+            obj,
+            src,
+            dst,
+            spec,
+            result,
+            subscription,
+            published,
+            source_instance=source_instance,
+            existing=existing,
+            marker=marker,
         )
 
         # The subscription now authenticates as the login the spec asks for, so
@@ -420,9 +418,7 @@ async def reconcile_replication(
         observation = Observation(
             slot=await sub.slot_health(src, result.names.subscription),
             subscription=(
-                await sub.subscription_health(dst, result.subscription_oid)
-                if result.subscription_oid is not None
-                else None
+                await sub.subscription_health(dst, result.subscription_oid) if result.subscription_oid is not None else None
             ),
             tables=result.subscribed,
         )
@@ -498,9 +494,7 @@ def _parse_spec(obj: dict[str, Any]) -> ReplicationSpec:
         raise ConfigurationError(f"invalid spec: {exc}") from exc
 
 
-def _names(
-    existing: dict[str, Any], namespace: str, name: str, role_prefix: str
-) -> ReplicationNames:
+def _names(existing: dict[str, Any], namespace: str, name: str, role_prefix: str) -> ReplicationNames:
     """Names recorded in status win over derived ones, so a rename cannot orphan an object."""
     try:
         derived = replication_names(namespace, name, role_prefix)
@@ -544,13 +538,9 @@ async def _resolve_end(
         db_spec = parse_database_spec(db_obj.get("spec") or {})
         database = db_spec.resolve_database_name(str(db_obj["metadata"]["name"]))
     except ValueError as exc:
-        raise ConfigurationError(
-            f"{side} PostgresDB {ref_namespace}/{ref.name} has an invalid spec: {exc}"
-        ) from exc
+        raise ConfigurationError(f"{side} PostgresDB {ref_namespace}/{ref.name} has an invalid spec: {exc}") from exc
 
-    instance_spec, _ = await ctx.load_instance_spec(
-        db_spec.instance_ref.name, for_namespace=for_namespace
-    )
+    instance_spec, _ = await ctx.load_instance_spec(db_spec.instance_ref.name, for_namespace=for_namespace)
     end = ReplicationEnd(
         namespace=ref_namespace,
         name=ref.name,
@@ -562,9 +552,7 @@ async def _resolve_end(
     return end, db_spec, instance_spec
 
 
-def _require_managed_schemas(
-    spec: ReplicationSpec, source: ReplicationEnd, source_db: DatabaseSpec
-) -> None:
+def _require_managed_schemas(spec: ReplicationSpec, source: ReplicationEnd, source_db: DatabaseSpec) -> None:
     """Every selected schema must be one the source PostgresDB manages.
 
     The replication login reads through the source database's RO group, and
@@ -634,9 +622,7 @@ class Peers:
         """A PostgresInstance's ``(host, port)``; None if it does not exist or its spec is invalid."""
         if instance not in self._servers:
             if self._instances is None:
-                self._instances = {
-                    str(obj["metadata"]["name"]): obj for obj in await list_instances(self.k8s)
-                }
+                self._instances = {str(obj["metadata"]["name"]): obj for obj in await list_instances(self.k8s)}
             found = self._instances.get(instance)
             try:
                 spec = parse_instance_spec(found.get("spec") or {}) if found is not None else None
@@ -664,9 +650,7 @@ class Peers:
         return (*server, database) if server is not None else None
 
 
-async def _edge(
-    peers: Peers, other: dict[str, Any]
-) -> tuple[DatabaseIdentity, DatabaseIdentity] | None:
+async def _edge(peers: Peers, other: dict[str, Any]) -> tuple[DatabaseIdentity, DatabaseIdentity] | None:
     """The databases another replication runs between; None if it cannot be placed.
 
     One that streams is placed where status records its objects, because its
@@ -694,9 +678,7 @@ async def _edge(
     return (source, target) if source is not None and target is not None else None
 
 
-async def _refuse_cycles(
-    peers: Peers, obj: dict[str, Any], source: ReplicationEnd, target: ReplicationEnd
-) -> None:
+async def _refuse_cycles(peers: Peers, obj: dict[str, Any], source: ReplicationEnd, target: ReplicationEnd) -> None:
     """Refuse a replication that would close a loop of replications.
 
     A subscription republishes what it applies, so any cycle - not only A->B
@@ -724,9 +706,7 @@ async def _refuse_cycles(
     for other in peers.replications:
         other_meta = other.get("metadata") or {}
         label = f"{other_meta.get('namespace')}/{other_meta.get('name')}"
-        if not _streams(other) and (
-            streaming or other_meta.get("deletionTimestamp") or _rank(other_meta) >= mine
-        ):
+        if not _streams(other) and (streaming or other_meta.get("deletionTimestamp") or _rank(other_meta) >= mine):
             continue
         edge = await _edge(peers, other)
         if edge is None:
@@ -786,14 +766,10 @@ async def _ensure_login(
 ) -> None:
     """A login the target server can stream as, reading through the source's RO group."""
     if spec.source.credentials_secret_ref is not None:
-        await _adopt_provided_login(
-            ctx, conn, spec.source.credentials_secret_ref, info, result, namespace=namespace
-        )
+        await _adopt_provided_login(ctx, conn, spec.source.credentials_secret_ref, info, result, namespace=namespace)
         await record()
     else:
-        await _ensure_generated_login(
-            ctx, conn, info, result, namespace=namespace, name=name, marker=marker, record=record
-        )
+        await _ensure_generated_login(ctx, conn, info, result, namespace=namespace, name=name, marker=marker, record=record)
     # USAGE, not mere membership: the login must hold the group's SELECTs.
     await _grant(conn, read_group, result.login, result, privilege="USAGE", record=record)
 
@@ -827,9 +803,7 @@ def _take_login(result: ReplicationResult, login: str, *, credentials: dict[str,
     for entry in [e for e in result.superseded if e.get("login") == login]:
         # A login put back before it was removed: it is this one's again.
         result.superseded.remove(entry)
-        result.granted.extend(
-            group for group in entry.get("grantedMemberships") or [] if group not in result.granted
-        )
+        result.granted.extend(group for group in entry.get("grantedMemberships") or [] if group not in result.granted)
     result.login = login
     result.credentials = credentials
     # Recorded false rather than left out for a provided login: status is a
@@ -854,9 +828,7 @@ async def _adopt_provided_login(
     data = await read_secret(ctx.k8s, secret_namespace, ref.name)
     missing = [key for key in (ref.username_key, ref.password_key) if not data.get(key)]
     if missing:
-        raise ConfigurationError(
-            f"credentialsSecretRef {secret_namespace}/{ref.name} has no {', '.join(missing)}"
-        )
+        raise ConfigurationError(f"credentialsSecretRef {secret_namespace}/{ref.name} has no {', '.join(missing)}")
     login = data[ref.username_key].decode().strip()
     role = await pgroles.get_role(conn, login)
     if role is None:
@@ -882,9 +854,7 @@ async def _adopt_provided_login(
         )
     # Neither the role nor the Secret is the operator's work, whatever an
     # earlier pass with a generated login recorded.
-    _take_login(
-        result, login, credentials={"namespace": secret_namespace, "name": ref.name, "generated": False}
-    )
+    _take_login(result, login, credentials={"namespace": secret_namespace, "name": ref.name, "generated": False})
     result.password = data[ref.password_key].decode()
 
 
@@ -917,9 +887,7 @@ async def _ensure_generated_login(
 
     # Recorded before the role and its Secret exist, so a pass that fails - or
     # stops - after making them still leaves them to teardown.
-    _take_login(
-        result, login, credentials={"namespace": secret_namespace, "name": secret_name, "generated": True}
-    )
+    _take_login(result, login, credentials={"namespace": secret_namespace, "name": secret_name, "generated": True})
     await record()
 
     # REPLICATION is named only when it is how streaming is granted. Restating
@@ -981,9 +949,7 @@ async def _remove_superseded_logins(
         result.superseded.remove(entry)
 
 
-async def _remove_login_role(
-    conn: AsyncConnection, instance: ResolvedInstance, entry: dict[str, Any]
-) -> list[str]:
+async def _remove_login_role(conn: AsyncConnection, instance: ResolvedInstance, entry: dict[str, Any]) -> list[str]:
     """A superseded login, removed as far as it is the operator's.
 
     One the operator made is dropped. A provided one keeps its role, and loses
@@ -995,9 +961,7 @@ async def _remove_login_role(
     if entry.get("created"):
         # Signalling the login's sessions takes membership of it.
         with contextlib.suppress(ReconcileFailure):
-            await pgroles.ensure_self_membership(
-                conn, login, per_grant_options=instance.server.supports_per_grant_options
-            )
+            await pgroles.ensure_self_membership(conn, login, per_grant_options=instance.server.supports_per_grant_options)
         await pgroles.terminate_role_sessions(conn, login)
         await pgroles.revoke_all_memberships(conn, login)
         await pgroles.drop_role(conn, login)
@@ -1046,19 +1010,14 @@ async def _grant(
     await pgroles.grant_membership(conn, group, member)
     if not await fetch_scalar(conn, has, (member, group, privilege)):
         raise ReconcileFailure(
-            f"GRANT {group} TO {member} was accepted but did not take effect; the managing "
-            f"role needs ADMIN OPTION on {group}"
+            f"GRANT {group} TO {member} was accepted but did not take effect; the managing role needs ADMIN OPTION on {group}"
         )
     result.changes.append(f"granted {group} to {member}")
 
 
 async def _member_of(conn: AsyncConnection, member: str, group: str) -> bool:
-    exists = await fetch_scalar(
-        conn, sql.SQL("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = %s)"), (group,)
-    )
-    return bool(exists) and bool(
-        await fetch_scalar(conn, sql.SQL("SELECT pg_has_role(%s, %s, 'MEMBER')"), (member, group))
-    )
+    exists = await fetch_scalar(conn, sql.SQL("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = %s)"), (group,))
+    return bool(exists) and bool(await fetch_scalar(conn, sql.SQL("SELECT pg_has_role(%s, %s, 'MEMBER')"), (member, group)))
 
 
 async def _privileged(conn: AsyncConnection, login: str, *, managing_role: str) -> str | None:
@@ -1075,9 +1034,7 @@ async def _privileged(conn: AsyncConnection, login: str, *, managing_role: str) 
 async def _role_comment(conn: AsyncConnection, role: str) -> str | None:
     value = await fetch_scalar(
         conn,
-        sql.SQL(
-            "SELECT shobj_description(oid, 'pg_authid') FROM pg_roles WHERE rolname = %s"
-        ),
+        sql.SQL("SELECT shobj_description(oid, 'pg_authid') FROM pg_roles WHERE rolname = %s"),
         (role,),
     )
     return str(value) if value is not None else None
@@ -1088,9 +1045,7 @@ async def _role_comment(conn: AsyncConnection, role: str) -> str | None:
 # ---------------------------------------------------------------------------
 
 
-async def _claims_elsewhere(
-    peers: Peers, obj: dict[str, Any], target: ReplicationEnd
-) -> dict[str, str]:
+async def _claims_elsewhere(peers: Peers, obj: dict[str, Any], target: ReplicationEnd) -> dict[str, str]:
     """Tables an older replication already publishes into the same target database.
 
     Two subscriptions writing one table conflict. The older replication keeps
@@ -1135,11 +1090,7 @@ async def _refuse_foreign_objects(
     carrying this replication's marker - or recorded in status as created - is
     its own; any other object of that name is never taken over.
     """
-    if (
-        subscription is not None
-        and subscription.comment != marker
-        and not result.created.get("subscription")
-    ):
+    if subscription is not None and subscription.comment != marker and not result.created.get("subscription"):
         raise ConfigurationError(
             f"a subscription named {subscription.name} already exists in "
             f"{result.target.display} and was not created for this replication (its comment "
@@ -1153,11 +1104,7 @@ async def _refuse_foreign_objects(
             "operator will not take it over"
         )
     login = result.names.login
-    if (
-        spec.source.credentials_secret_ref is None
-        and not result.created.get("login")
-        and await pgroles.role_exists(conn, login)
-    ):
+    if spec.source.credentials_secret_ref is None and not result.created.get("login") and await pgroles.role_exists(conn, login):
         found = await _role_comment(conn, login)
         if found != marker:
             raise ConfigurationError(
@@ -1189,9 +1136,7 @@ async def _ensure_publication(
         result.changes.append(f"created publication {name}")
         return
     if state.operations != set(spec.publish) or state.via_root != spec.publish_via_partition_root:
-        await pub.set_publication_options(
-            conn, name, operations=spec.publish, via_root=spec.publish_via_partition_root
-        )
+        await pub.set_publication_options(conn, name, operations=spec.publish, via_root=spec.publish_via_partition_root)
         result.changes.append(f"set publish = {', '.join(spec.publish)}")
 
 
@@ -1235,9 +1180,7 @@ async def _record_created(ctx: ReconcileContext, obj: dict[str, Any], result: Re
     if merged == result.recorded:
         return
     meta = obj.get("metadata") or {}
-    await patch_status(
-        ctx.k8s, PLURAL_REPLICATION, str(meta.get("name")), patch, str(meta.get("namespace"))
-    )
+    await patch_status(ctx.k8s, PLURAL_REPLICATION, str(meta.get("name")), patch, str(meta.get("namespace")))
     result.recorded = merged
 
 
@@ -1290,8 +1233,10 @@ async def _converge_tables(
         if not verdict.publishable:
             if table in current and verdict.keeps_membership:
                 result.kept.extend(
-                    {**issue.as_status(table), "message": f"{issue.message} (kept published: "
-                     "removing it would not recall changes already sent)"}
+                    {
+                        **issue.as_status(table),
+                        "message": f"{issue.message} (kept published: removing it would not recall changes already sent)",
+                    }
                     for issue in verdict.issues
                 )
                 if verdict.refresh_blockers:
@@ -1310,8 +1255,12 @@ async def _converge_tables(
         changed = True
         try:
             await action(
-                conn, name, candidate.schema, candidate.name,
-                columns=candidate.columns, row_filter=row_filter,
+                conn,
+                name,
+                candidate.schema,
+                candidate.name,
+                columns=candidate.columns,
+                row_filter=row_filter,
             )
         except ReconcileFailure as exc:
             reason = INVALID_ROW_FILTER if candidate.row_filter else PUBLICATION_REFUSED
@@ -1341,9 +1290,7 @@ async def _converge_tables(
     ]
 
 
-def _member_matches(
-    candidate: Any, member: pub.PublishedTable, recorded: dict[str, str] | None
-) -> bool:
+def _member_matches(candidate: Any, member: pub.PublishedTable, recorded: dict[str, str] | None) -> bool:
     """Whether a published table already has the candidate's columns and filter.
 
     Columns compare directly. A filter cannot - the server re-deparses it - so
@@ -1573,6 +1520,7 @@ async def _ensure_slot(
         result.changes.append(f"adopted idle slot {name}")
     else:
         try:
+
             async def known_password() -> str | None:
                 return result.password
 
@@ -1737,9 +1685,7 @@ async def teardown_replication(ctx: ReconcileContext, obj: dict[str, Any]) -> st
     return "removed " + ", ".join(removed) if removed else "nothing left to remove"
 
 
-async def _remove_subscription(
-    ctx: ReconcileContext, instance: ResolvedInstance, target: dict[str, Any]
-) -> list[str]:
+async def _remove_subscription(ctx: ReconcileContext, instance: ResolvedInstance, target: dict[str, Any]) -> list[str]:
     database = str(target.get("database") or "")
     name = str(target["subscription"])
     async with ctx.connect(instance) as conn:
@@ -1783,9 +1729,7 @@ async def _remove_slots(
 
     async def mine(conn: AsyncConnection) -> tuple[list[sub.SlotState], list[str]]:
         """This replication's slots, and those it cannot say are or are not its own."""
-        found = await sub.slots(
-            conn, slot, subscription_oid=int(oid) if oid else None, system_identifier=subscriber
-        )
+        found = await sub.slots(conn, slot, subscription_oid=int(oid) if oid else None, system_identifier=subscriber)
         # A table-sync worker connects with the subscription's own connection
         # string, so its slot is in the source database. One in any other
         # database is some other subscription's, whatever its name says - which
@@ -1800,9 +1744,7 @@ async def _remove_slots(
         if any(s.active for s in found) and login:
             # Signalling a backend takes membership of its role.
             with contextlib.suppress(ReconcileFailure):
-                await pgroles.ensure_self_membership(
-                    conn, login, per_grant_options=instance.server.supports_per_grant_options
-                )
+                await pgroles.ensure_self_membership(conn, login, per_grant_options=instance.server.supports_per_grant_options)
         for _ in range(20):
             busy = [s for s in found if s.active and s.active_pid]
             if not busy:
@@ -1814,8 +1756,7 @@ async def _remove_slots(
         held = [s.name for s in found if s.active]
         if held:
             raise ReconcileFailure(
-                f"slot(s) {', '.join(held)} on {instance.name} are still held by a walsender "
-                "that could not be ended; retrying"
+                f"slot(s) {', '.join(held)} on {instance.name} are still held by a walsender that could not be ended; retrying"
             )
     names = [s.name for s in found]
 
@@ -1890,9 +1831,7 @@ async def _remove_source_objects(
         if created.get("login"):
             # Signalling the login's sessions takes membership of it.
             with contextlib.suppress(ReconcileFailure):
-                await pgroles.ensure_self_membership(
-                    conn, login, per_grant_options=instance.server.supports_per_grant_options
-                )
+                await pgroles.ensure_self_membership(conn, login, per_grant_options=instance.server.supports_per_grant_options)
             await pgroles.terminate_role_sessions(conn, login)
             await pgroles.revoke_all_memberships(conn, login)
             await pgroles.drop_role(conn, login)
@@ -1911,9 +1850,7 @@ async def _remove_source_objects(
 # ---------------------------------------------------------------------------
 
 
-def build_status(
-    result: ReplicationResult, existing: dict[str, Any] | None, generation: int
-) -> dict[str, Any]:
+def build_status(result: ReplicationResult, existing: dict[str, Any] | None, generation: int) -> dict[str, Any]:
     conditions = [
         st.reachable(f"source {result.source_server}; target {result.target_server}", generation),
     ]
@@ -1969,9 +1906,7 @@ def build_status(
         "grantedMemberships": sorted(set(result.granted)),
         "supersededLogins": result.superseded or None,
         "publishedTables": result.published,
-        "subscribedTables": [
-            {"table": table, "state": state} for table, state in sorted(result.subscribed.items())
-        ],
+        "subscribedTables": [{"table": table, "state": state} for table, state in sorted(result.subscribed.items())],
         "excludedTables": result.excluded,
         "tableWarnings": result.kept + result.warnings,
         "rowFilters": result.row_filters,

@@ -27,26 +27,18 @@ pytestmark = [requires_postgres, pytest.mark.asyncio]
 async def database(pools: PoolRegistry, endpoint: Endpoint, unique: str):
     """A provisioned database, as the database reconciler would leave it."""
     name = f"pgu_{unique}"
-    roles = GroupRoles(
-        owner=f"{name}_owner", read_write=f"{name}_rw", read_only=f"{name}_ro"
-    )
+    roles = GroupRoles(owner=f"{name}_owner", read_write=f"{name}_rw", read_only=f"{name}_ro")
     async with pools.connection(endpoint) as conn:
         server = await describe_server(conn)
         for role in roles.all:
             await pgroles.ensure_group_role(conn, role)
-        await pgroles.ensure_self_membership(
-            conn, roles.owner, per_grant_options=server.supports_per_grant_options
-        )
+        await pgroles.ensure_self_membership(conn, roles.owner, per_grant_options=server.supports_per_grant_options)
         await db.create_database(conn, name, owner=roles.owner)
         await db.revoke_public_database_privileges(conn, name)
-        await db.grant_database_connect(
-            conn, name, [roles.owner, roles.read_write], with_temp=True
-        )
+        await db.grant_database_connect(conn, name, [roles.owner, roles.read_write], with_temp=True)
         await db.grant_database_connect(conn, name, [roles.read_only], with_temp=False)
 
-    options = GrantOptions(
-        public_schema_locked_by_default=server.public_schema_is_locked_down
-    )
+    options = GrantOptions(public_schema_locked_by_default=server.public_schema_is_locked_down)
     async with pools.connection(endpoint, name) as conn:
         await db.ensure_schema(conn, "public", roles.owner)
         await apply_schema_privileges(conn, "public", roles, options)
@@ -77,9 +69,7 @@ async def user(pools: PoolRegistry, endpoint: Endpoint, unique: str):
         await drop_roles_hard(pools, endpoint, [username])
 
 
-async def test_login_role_is_created_with_expected_attributes(
-    pools, endpoint, user
-) -> None:
+async def test_login_role_is_created_with_expected_attributes(pools, endpoint, user) -> None:
     username, _ = user
     async with pools.connection(endpoint) as conn:
         state = await pgroles.get_role(conn, username)
@@ -102,9 +92,7 @@ async def test_ensure_login_role_is_idempotent(pools, endpoint, user) -> None:
     assert created is False
 
 
-async def test_generated_password_actually_authenticates(
-    pools, endpoint, user, settings
-) -> None:
+async def test_generated_password_actually_authenticates(pools, endpoint, user, settings) -> None:
     """Proof the credential written to the Secret is the one the server accepts."""
     username, password = user
     as_user = Endpoint(
@@ -125,9 +113,7 @@ async def test_generated_password_actually_authenticates(
     assert who == username
 
 
-async def test_password_verification_degrades_when_pg_authid_is_unreadable(
-    pools, endpoint, user
-) -> None:
+async def test_password_verification_degrades_when_pg_authid_is_unreadable(pools, endpoint, user) -> None:
     """On RDS the managing role cannot read pg_authid, so the check must abstain.
 
     Returning None (rather than guessing False) is what keeps a reconcile from
@@ -142,9 +128,7 @@ async def test_password_verification_degrades_when_pg_authid_is_unreadable(
     assert verdict is None
 
 
-async def test_membership_grants_the_group_privileges(
-    pools, endpoint, database, user
-) -> None:
+async def test_membership_grants_the_group_privileges(pools, endpoint, database, user) -> None:
     name, roles, _ = database
     username, _ = user
 
@@ -165,19 +149,14 @@ async def test_membership_grants_the_group_privileges(
         )
         direct = await fetch_scalar(
             conn,
-            sql.SQL(
-                "SELECT count(*) FROM information_schema.role_table_grants "
-                "WHERE grantee = %s AND table_name = 'items'"
-            ),
+            sql.SQL("SELECT count(*) FROM information_schema.role_table_grants WHERE grantee = %s AND table_name = 'items'"),
             (username,),
         )
     assert can_insert is True
     assert direct == 0, "the user must hold no direct table grants"
 
 
-async def test_downgrading_rw_to_ro_swaps_membership(
-    pools, endpoint, database, user
-) -> None:
+async def test_downgrading_rw_to_ro_swaps_membership(pools, endpoint, database, user) -> None:
     """An access-level change is two membership statements and no object work."""
     name, roles, _ = database
     username, _ = user
@@ -216,9 +195,7 @@ async def test_downgrading_rw_to_ro_swaps_membership(
     assert can_select is True
 
 
-async def test_owner_members_create_objects_as_the_group(
-    pools, endpoint, database, user
-) -> None:
+async def test_owner_members_create_objects_as_the_group(pools, endpoint, database, user) -> None:
     """setRoleForOwners: without it, RW cannot see tables an owner creates."""
     name, roles, _ = database
     username, password = user
@@ -249,10 +226,7 @@ async def test_owner_members_create_objects_as_the_group(
     async with pools.connection(endpoint, name) as conn:
         owner = await fetch_scalar(
             conn,
-            sql.SQL(
-                "SELECT r.rolname FROM pg_class c JOIN pg_roles r ON r.oid = c.relowner "
-                "WHERE c.relname = 'migrated'"
-            ),
+            sql.SQL("SELECT r.rolname FROM pg_class c JOIN pg_roles r ON r.oid = c.relowner WHERE c.relname = 'migrated'"),
         )
         rw_select = await fetch_scalar(
             conn,
@@ -265,9 +239,7 @@ async def test_owner_members_create_objects_as_the_group(
     assert rw_select is True
 
 
-async def test_teardown_drops_the_role_and_its_memberships(
-    pools, endpoint, database, user
-) -> None:
+async def test_teardown_drops_the_role_and_its_memberships(pools, endpoint, database, user) -> None:
     name, roles, _ = database
     username, _ = user
 
@@ -281,9 +253,7 @@ async def test_teardown_drops_the_role_and_its_memberships(
     # membership grant is required: DROP OWNED BY needs the privileges of the
     # role being cleared, which creating it does not confer on PostgreSQL 16+.
     async with pools.connection(endpoint) as conn:
-        await pgroles.ensure_self_membership(
-            conn, username, per_grant_options=server.supports_per_grant_options
-        )
+        await pgroles.ensure_self_membership(conn, username, per_grant_options=server.supports_per_grant_options)
     async with pools.connection(endpoint, name) as conn:
         await pgroles.drop_owned(conn, username)
     async with pools.connection(endpoint) as conn:

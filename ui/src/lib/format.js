@@ -1,3 +1,7 @@
+/** What a cell shows when it has no value: one shared mark, so every empty
+ * cell reads the same. */
+export const EMPTY = '-'
+
 const UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB']
 
 /** `12 KiB`, `1.5 GiB` - the same rendering the operator writes into status. */

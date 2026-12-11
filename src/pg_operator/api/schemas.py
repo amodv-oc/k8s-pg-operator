@@ -13,9 +13,7 @@ from pydantic import BaseModel, Field
 
 from ..status import DEGRADING_REASONS
 
-Phase = Literal[
-    "Ready", "Drifted", "Degraded", "Pending", "Paused", "Failed", "Unreachable", "Unknown"
-]
+Phase = Literal["Ready", "Drifted", "Degraded", "Pending", "Paused", "Failed", "Unreachable", "Unknown"]
 
 
 class Condition(BaseModel):
@@ -308,9 +306,7 @@ def phase_message(status: dict[str, Any]) -> str | None:
     something about the live state diverges anyway - so quoting Ready there
     reports "in sync" next to a Drifted phase and tells the reader nothing.
     """
-    conditions = {
-        str(entry.get("type")): entry for entry in (status.get("conditions") or [])
-    }
+    conditions = {str(entry.get("type")): entry for entry in (status.get("conditions") or [])}
     ready = conditions.get("Ready")
     if ready is not None and ready.get("status") != "True":
         return str(ready.get("message") or "") or None

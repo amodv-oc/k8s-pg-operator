@@ -1,7 +1,7 @@
 # pg-operator
 
 A Kubernetes operator that manages databases, roles and grants on **external**
-PostgreSQL servers — typically Amazon RDS. It does not run PostgreSQL. It points
+PostgreSQL servers, typically Amazon RDS. It does not run PostgreSQL. It points
 at a server you already have and reconciles objects inside it from four custom
 resources.
 
@@ -35,7 +35,7 @@ PostgresReplication  selected tables, replicated from a database on  (namespaced
 
 The operator watches these resources and, on every reconcile, makes the
 server match the spec. A `PostgresInstance` carries a reference to a Secret
-holding superuser credentials — on RDS, the master user. Those credentials are
+holding superuser credentials (on RDS, the master user). Those credentials are
 the only ones the operator uses to manage everything else.
 
 ```
@@ -142,8 +142,8 @@ Reconcile runs every `reconcile.interval` seconds (default 300) as well as on
 change, so drift applied directly with `psql` is corrected. Steady state is a
 genuine no-op: no statements, no status churn.
 
-Fields PostgreSQL cannot change after creation — `encoding`, `lcCollate`,
-`lcCtype` — are reported as drift rather than silently ignored:
+Fields PostgreSQL cannot change after creation (`encoding`, `lcCollate`,
+`lcCtype`) are reported as drift rather than silently ignored:
 
 ```
 Synced   False   ImmutableFieldDrift   encoding is UTF8, spec requests LATIN1
@@ -231,8 +231,8 @@ spec:
 | Schema removed from spec | kept, reported in `status.orphanedSchemas`, `Drifted` condition | `DROP SCHEMA ... CASCADE` |
 | Extension removed from spec | kept and reported | `DROP EXTENSION ... CASCADE` |
 | `PostgresUser` deleted | role and credentials Secret kept | sessions terminated, privileges cleared, role dropped, Secret and PushSecret removed |
-| `PostgresInstance` deleted | connections closed; **the server is never touched** | same — the operator does not own the server |
-| `PostgresReplication` deleted | subscription, slots, publication, generated login and Secret removed; replicated rows kept | same — `retentionPolicy` does not apply |
+| `PostgresInstance` deleted | connections closed; **the server is never touched** | same: the operator does not own the server |
+| `PostgresReplication` deleted | subscription, slots, publication, generated login and Secret removed; replicated rows kept | same: `retentionPolicy` does not apply |
 
 A `RETAIN` teardown never opens a connection, so deleting a retained resource
 completes even while its server is unreachable or its credentials Secret is
@@ -327,8 +327,8 @@ entry per store with `remoteKey` set and the keys chosen by an anchored
 `match.regexp`. external-secrets bundles them into one JSON document and writes
 it in a single call.
 
-The obvious-looking alternative — one `data` entry per key, each with its own
-`remoteRef.property` against a shared `remoteKey` — is quietly lossy, and the
+The obvious-looking alternative (one `data` entry per key, each with its own
+`remoteRef.property` against a shared `remoteKey`) is quietly lossy, and the
 operator deliberately does not emit it. Each such entry is an independent
 read-modify-write of the *same* remote object (`GetSecretValue`, set one
 property, `PutSecretValue`) with no compare-and-swap. Against AWS Secrets
@@ -341,12 +341,12 @@ underlying concurrency gap is [#2662](https://github.com/external-secrets/extern
 open since 2023.
 
 Because `dataTo` is used, `keys` is honoured by pattern rather than by
-enumeration — the regexp is anchored (`^(?:username|password)$`) so a key named
+enumeration: the regexp is anchored (`^(?:username|password)$`) so a key named
 `export_port` is not selected by `port`.
 
 `metadata` carries provider-specific push options. The operator wraps it in the
-envelope external-secrets expects — `apiVersion:
-kubernetes.external-secrets.io/v1alpha1`, `kind: PushSecretMetadata` — and
+envelope external-secrets expects (`apiVersion:
+kubernetes.external-secrets.io/v1alpha1`, `kind: PushSecretMetadata`) and
 emits it as the `metadata` of every data entry, but passes the body through
 unvalidated: the fields above are the AWS Secrets Manager set, while Vault
 takes `customMetadata` and GCP takes `annotations`/`labels`. Only the
@@ -549,8 +549,8 @@ pod pg-operator
 
 Because the proxy target is loopback inside the same pod the browser is
 **same-origin**: no CORS, no cluster DNS lookup, no NetworkPolicy egress rule,
-and no service-account token mounted for the UI. One ingress — or one
-port-forward — reaches the dashboard *and* `/docs`.
+and no service-account token mounted for the UI. One ingress, or one
+port-forward, reaches the dashboard *and* `/docs`.
 
 ```bash
 kubectl -n pg-operator port-forward svc/pg-operator-api 8081:8081
@@ -565,21 +565,21 @@ open http://localhost:8081/
 | Users | Grants as *database → level → group role*, the credentials Secret **name and keys only**, PushSecret ref, and whether the password is generated or supplied |
 | Replications | Source → target, state, tables ready/subscribed, lag and retained WAL. Each replication shows lag and retained WAL as meters against its own thresholds, with every table and either its sync state or why it is held back. Instance pages add the server's replication readiness; instance and database pages list the replications that use them |
 
-Every view shows the raw conditions, so a `Drifted` resource names its reason —
-`RetainedOrphans`, `SchemaNotOwned`, `ParameterDenied`, `ImmutableFieldDrift` or
-`MultipleIssues` — rather than just its colour. Filters live in the URL and map
+Every view shows the raw conditions, so a `Drifted` resource names its reason
+(`RetainedOrphans`, `SchemaNotOwned`, `ParameterDenied`, `ImmutableFieldDrift` or
+`MultipleIssues`) rather than just its colour. Filters live in the URL and map
 one-to-one onto the API's query parameters, so a filtered view is a shareable
 link. It polls every 10s by default (`ui.config.refreshIntervalMs`), which the
 API's own 5s response cache absorbs.
 
-The UI is plain JavaScript — no TypeScript — on [Mantine](https://mantine.dev)
-9, themed from Tailwind's design tokens: its palettes folded into Mantine's
-ten-slot colour arrays, its spacing, type, radius and shadow scales, and its
-`font-sans` stack. No Tailwind dependency, and no webfont, so the page makes no
-external request at all.
+The UI is plain JavaScript (no TypeScript) on [Mantine](https://mantine.dev)
+9, in the SmartyGrants DevOps design system that Runway also wears: the same
+tokens, the same Mantine theme, Phosphor icons, and a light and a dark theme
+that follow the browser until someone picks one. The fonts load from Google
+Fonts, which is the page's only external request.
 
 **It inherits the API's exposure model.** Read-only, and it never returns a
-credential value — but it does enumerate database, role and Secret names, and
+credential value, but it does enumerate database, role and Secret names, and
 neither it nor the API authenticates. Gate it at the ingress.
 
 ## Resource reference
@@ -588,29 +588,29 @@ neither it nor the API authenticates. Gate it at the ingress.
 
 | Field | Default | Notes |
 | --- | --- | --- |
-| `host`, `port` | — / `5432` | The server endpoint |
-| `credentialsSecretRef` | — | `name`, `namespace`, `usernameKey`, `passwordKey` |
+| `host`, `port` | - / `5432` | The server endpoint |
+| `credentialsSecretRef` | - | `name`, `namespace`, `usernameKey`, `passwordKey` |
 | `maintenanceDatabase` | `postgres` | Used for cluster-wide work; never modified |
 | `sslMode` | `require` | `verify-ca`/`verify-full` require `sslRootCertSecretRef` |
-| `sslRootCertSecretRef` | — | CA bundle, written to disk for libpq |
+| `sslRootCertSecretRef` | - | CA bundle, written to disk for libpq |
 | `retentionPolicy` | `RETAIN` | Inherited by children that set none |
 | `rolePrefix` | `""` | Namespaces generated role names per environment |
 | `allowedNamespaces` | `[]` (all) | Which namespaces may reference this instance |
-| `minServerVersion` | — | Refuse to act below this major version |
-| `pushSecret` | — | Instance-wide default |
+| `minServerVersion` | - | Refuse to act below this major version |
+| `pushSecret` | - | Instance-wide default |
 | `paused` | `false` | Suspend reconciliation |
 
 ### PostgresDB (namespaced)
 
 | Field | Default | Notes |
 | --- | --- | --- |
-| `instanceRef.name` | — | Required. Immutable |
+| `instanceRef.name` | - | Required. Immutable |
 | `databaseName` | sanitised `metadata.name` | Immutable |
 | `retentionPolicy` | inherits instance | `RETAIN` or `DROP` |
 | `schemas[]` | `[public]` | `name`, `comment`. `public` always managed |
 | `extensions[]` | `[]` | `name`, `schema`, `version`, `cascade` |
 | `roles` | derived | Override `owner`/`readWrite`/`readOnly` names |
-| `encoding`, `lcCollate`, `lcCtype`, `template` | `UTF8`†, —, —, `template0` | Creation-only |
+| `encoding`, `lcCollate`, `lcCtype`, `template` | `UTF8`†, -, -, `template0` | Creation-only |
 | `connectionLimit` | `-1`† | Unlimited |
 | `parameters` | `{}` | `ALTER DATABASE ... SET`; removals are `RESET`† |
 | `revokePublicConnect` | `true`† | Only the group roles may attach |
@@ -627,17 +627,17 @@ explicit value.
 
 | Field | Default | Notes |
 | --- | --- | --- |
-| `instanceRef.name` | — | Required |
+| `instanceRef.name` | - | Required |
 | `username` | sanitised `metadata.name` | Immutable; `pg_` prefix rejected |
 | `access[]` | `[]` | `dbRef` (`name`, `namespace`) and `role`: `OWNER`/`RW`/`RO` |
 | `retentionPolicy` | inherits instance | |
 | `attributes` | all off, `inherit: true` | `createDB`, `createRole`, `replication`, `bypassRLS` |
-| `connectionLimit`, `validUntil` | `-1`, — | |
+| `connectionLimit`, `validUntil` | `-1`, - | |
 | `parameters` | `{}` | `ALTER ROLE ... SET`; removals are `RESET` |
 | `login` | `true` | `false` makes a group-only role |
-| `passwordSecretRef` | — | BYO password; read, never written |
+| `passwordSecretRef` | - | BYO password; read, never written |
 | `passwordLength` | `32` | 16–128 |
-| `generatedSecret` | — | `name`, `namespace`, `keys`, `labels`, `annotations`, `includeUri`, `defaultDatabase` |
+| `generatedSecret` | - | `name`, `namespace`, `keys`, `labels`, `annotations`, `includeUri`, `defaultDatabase` |
 | `pushSecret` | inherits instance | Overrides the instance default |
 
 ### PostgresReplication (namespaced)
@@ -670,7 +670,7 @@ Every `reconcile.replicationInterval` seconds (60 by default), a pass:
    `rds_superuser` are refused, because the password is stored on the target
    server and sent to `source.connection`. Adding or
    removing `credentialsSecretRef` later swaps the login: the one it replaces
-   is removed once the subscription uses the new one — a generated login and
+   is removed once the subscription uses the new one: a generated login and
    its Secret are dropped, a supplied one keeps both and loses only the
    memberships the operator granted it. Until then it is listed in
    `status.supersededLogins`, so a pass that fails first, or a deletion,
@@ -792,15 +792,15 @@ replication uses it, in either direction.
 
 | Field | Default | Notes |
 | --- | --- | --- |
-| `source.dbRef`, `target.dbRef` | — | `name`, `namespace`. Immutable |
+| `source.dbRef`, `target.dbRef` | - | `name`, `namespace`. Immutable |
 | `source.connection` | the source instance's | `host`, `port`, `sslMode` (`require`), `sslRootCertPath`. How the target *server* reaches the source |
 | `source.credentialsSecretRef` | generated | `name`, `usernameKey`, `passwordKey`. A pre-provisioned, dedicated replication login; read, never written. The Secret is in the replication's own namespace: there is no `namespace` field |
-| `schemas[]` | — | `name`, `excludeTables`. Every eligible table, re-enumerated each pass |
-| `tables[]` | — | `schema`, `name`, `columns`, `rowFilter`. At least one of `schemas`/`tables` |
-| `rowFilter` | — | `all` (AND) or `any` (OR) of `{column, op, value \| values}`; `op` is `Eq` `Ne` `Lt` `Le` `Gt` `Ge` `In` `IsNull` `IsNotNull`. Never SQL text |
+| `schemas[]` | - | `name`, `excludeTables`. Every eligible table, re-enumerated each pass |
+| `tables[]` | - | `schema`, `name`, `columns`, `rowFilter`. At least one of `schemas`/`tables` |
+| `rowFilter` | - | `all` (AND) or `any` (OR) of `{column, op, value \| values}`; `op` is `Eq` `Ne` `Lt` `Le` `Gt` `Ge` `In` `IsNull` `IsNotNull`. Never SQL text |
 | `publish` | all four | `insert`, `update`, `delete`, `truncate` |
 | `publishViaPartitionRoot`, `copyData`, `enabled` | `false`, `true`, `true` | `publishViaPartitionRoot` is immutable |
-| `subscription` | server defaults | `streaming` (`"off"`/`"on"`/`"parallel"` — quote them), `binary` |
+| `subscription` | server defaults | `streaming` (`"off"`/`"on"`/`"parallel"`; quote them), `binary` |
 | `alerting` | `1Gi`, `10Gi`, `10m` | `maxLag`, `maxRetainedWal`, `maxSlotInactive` |
 | `paused` | `false` | |
 
@@ -843,13 +843,13 @@ for `Ready` and `Drifted` only, so a `Degraded` replication reads 0.
 
 | Reason | Divergence the operator... | Clears `Synced`? |
 | --- | --- | --- |
-| `RetainedOrphans` | *will not* fix — `retentionPolicy: RETAIN` forbids dropping | No |
-| `SchemaNotOwned` | *cannot* fix — the managing role cannot take the schema | Yes |
-| `ParameterDenied` | *cannot* fix — the managing role may not set the parameter | Yes |
-| `ImmutableFieldDrift` | *cannot* fix — PostgreSQL has no `ALTER` for the field | Yes |
-| `DefaultPrivilegesDenied` | *cannot* fix — `setRoleForOwners` is off and the managing role cannot act as an owner-group member it did not create | Yes |
-| `OwnerNotManageable` | *cannot* fix — on an adopted database, the managing role cannot act as the owner of the database or of a declared schema or table, so a grant is missing | Yes |
-| `ObjectsNotGranted` | *cannot* fix — read back from the server, a table or sequence in a declared schema is still unusable by `<db>_rw` or `<db>_ro` (`status.ungrantedObjects`) | Yes |
+| `RetainedOrphans` | *will not* fix: `retentionPolicy: RETAIN` forbids dropping | No |
+| `SchemaNotOwned` | *cannot* fix: the managing role cannot take the schema | Yes |
+| `ParameterDenied` | *cannot* fix: the managing role may not set the parameter | Yes |
+| `ImmutableFieldDrift` | *cannot* fix: PostgreSQL has no `ALTER` for the field | Yes |
+| `DefaultPrivilegesDenied` | *cannot* fix: `setRoleForOwners` is off and the managing role cannot act as an owner-group member it did not create | Yes |
+| `OwnerNotManageable` | *cannot* fix: on an adopted database, the managing role cannot act as the owner of the database or of a declared schema or table, so a grant is missing | Yes |
+| `ObjectsNotGranted` | *cannot* fix: read back from the server, a table or sequence in a declared schema is still unusable by `<db>_rw` or `<db>_ro` (`status.ungrantedObjects`) | Yes |
 | `MultipleIssues` | more than one of the above; every cause is in the message | Yes |
 
 A cause that the operator cannot fix does not abort the pass. Schemas,
@@ -860,7 +860,7 @@ be a worse failure than the one being reported.
 
 ### Failure behaviour
 
-A misconfigured spec is a **permanent** error — retrying cannot help until the
+A misconfigured spec is a **permanent** error: retrying cannot help until the
 spec changes. A missing reference, an unreachable server or a failed statement
 is **temporary** and retried with backoff. Failures are written to status, so
 the reason is on the object rather than only in the logs.
@@ -977,7 +977,7 @@ $ kubectl get postgresinstance prod-rds -o jsonpath='{.status.logicalReplication
 ### Pausing
 
 `spec.paused: true` on any resource suspends reconciliation before any
-connection is opened — useful during a manual migration, or to stop the operator
+connection is opened, useful during a manual migration, or to stop the operator
 fighting a human. The resource reports `Paused`.
 
 ### Replicas
@@ -989,7 +989,7 @@ run more, enable `peering.enabled=true` so kopf elects a single active instance.
 ### A note on silent grant failures
 
 PostgreSQL emits a **WARNING**, not an error, when `GRANT` or `REVOKE` is issued
-by a role lacking authority — so an under-privileged operator would produce a
+by a role lacking authority, so an under-privileged operator would produce a
 database with no grants and no visible failure. Every connection installs a
 notice handler that logs server warnings, and `status.schemaGrants` reports
 privileges read back from the server rather than what was requested.
@@ -1010,8 +1010,8 @@ exactly that constraint, which changes several things:
 - **Role ownership needs explicit grants.** From PostgreSQL 16, a `CREATEROLE`
   role that creates a role receives `ADMIN OPTION` but `INHERIT FALSE, SET
   FALSE`. Naming a group role as an owner needs the `SET` option; then *acting*
-  as that owner — `CREATE SCHEMA`, `ALTER DEFAULT PRIVILEGES`, `CREATE
-  EXTENSION` — needs `INHERIT`. The operator grants itself both.
+  as that owner (`CREATE SCHEMA`, `ALTER DEFAULT PRIVILEGES`, `CREATE
+  EXTENSION`) needs `INHERIT`. The operator grants itself both.
 - **Attributes are only altered when they change.** PostgreSQL refuses `ALTER
   ROLE ... NOREPLICATION` from a role without `REPLICATION`, *even when the
   target already has `NOREPLICATION`*. The master user has neither
@@ -1021,7 +1021,7 @@ exactly that constraint, which changes several things:
   creating it does not confer. The operator grants itself membership first.
 - **`DROP DATABASE ... WITH (FORCE)`** needs the right to signal other users'
   backends. The operator closes the database to new connections, terminates
-  sessions, and falls back to a plain drop if `FORCE` is refused — restoring
+  sessions, and falls back to a plain drop if `FORCE` is refused, restoring
   connections if the drop cannot complete.
 - **`pg_authid` is unreadable**, so a password cannot be verified. The check
   abstains rather than guessing, which is what stops a reconcile from rewriting
@@ -1083,7 +1083,7 @@ make ui-check                      # ESLint and a production build
 ### Integration tests
 
 The integration suite runs against a real PostgreSQL server as a **non-superuser**,
-mirroring RDS. It is where the privilege model is actually proved — and it is
+mirroring RDS. It is where the privilege model is actually proved, and it is
 how most of the RDS-specific bugs in this operator were found. It is verified
 against PostgreSQL 14, 15, 16, 17 and 18, which take different code paths:
 per-grant `INHERIT`/`SET` options arrive in 16, `pg_database_owner` ownership of
@@ -1132,7 +1132,7 @@ status and retention decisions rather than SQL primitives alone.
 ### The local cluster harness
 
 `hack/local/` runs the operator in a local Kubernetes cluster against five real
-servers — PostgreSQL 14 through 18 — each bootstrapped with an RDS-like
+servers (PostgreSQL 14 through 18), each bootstrapped with an RDS-like
 non-superuser managing role. Tested on OrbStack, whose image store is shared
 with Docker so no registry is needed.
 
@@ -1147,13 +1147,13 @@ make local-down
 
 Applying an identical workload to every version is the point: a behavioural
 difference between 14 and 18 shows up as a status difference between otherwise
-identical resources. PostgreSQL 14 is *expected* to report `Drifted` there — see
+identical resources. PostgreSQL 14 is *expected* to report `Drifted` there; see
 `hack/local/README.md` for why, and why a real RDS 14 instance does not.
 
 ### Working on the dashboard
 
 Vite proxies the same API prefixes nginx does, so the dev server behaves like
-the deployed pod — same-origin, no CORS:
+the deployed pod: same-origin, no CORS:
 
 ```bash
 make local-api    # in one shell: port-forward the API to localhost:8000
@@ -1161,7 +1161,7 @@ make ui-dev       # in another: http://localhost:5173, hot reloading
 ```
 
 `make ui-image-check` builds the image and runs it under exactly the
-constraints the pod imposes — `--read-only --user 65532:65532` — then asserts
+constraints the pod imposes (`--read-only --user 65532:65532`), then asserts
 nginx came up, a deep link falls back to `index.html`, a missing asset is still
 a 404, and `/api` is proxied. That combination is the one thing about this
 container that cannot fail anywhere else.
@@ -1229,9 +1229,9 @@ should not be able to publish.
 | push to `main` | `main`, `sha-<full sha>`, `latest` |
 | tag `v1.2.3` | `1.2.3`, `1.2`, `sha-<full sha>` |
 | tag `v0.1` (not full semver) | `0.1`, `sha-<full sha>` |
-| pull request | none — built and tested only |
+| pull request | none: built and tested only |
 
-A `v*` tag drops its `v`, so tagging `v0.1.0` publishes `:0.1.0` — which is
+A `v*` tag drops its `v`, so tagging `v0.1.0` publishes `:0.1.0`, which is
 exactly what the chart resolves to when `image.tag` is empty and `appVersion`
 is `0.1.0`. Any `v*` tag publishes its version this way; only a full `x.y.z`
 tag also gets the moving `x.y` alias. Keep `Chart.yaml`'s `version` and `appVersion` in step with the git
@@ -1239,7 +1239,7 @@ tag and the chart's defaults stay correct with no override.
 
 Both images are published for `linux/amd64` and `linux/arm64`, so the same tag
 runs on Graviton and Intel nodes alike. The `image` job is a matrix over two
-native runners — `ubuntu-latest` and `ubuntu-24.04-arm` — rather than one
+native runners (`ubuntu-latest` and `ubuntu-24.04-arm`) rather than one
 runner emulating the other under QEMU: a `uv sync` and a `vite` build cost far
 more emulated than a second runner costs, and building natively means the
 assertions above run against the arm64 image too, not only the amd64 one.
@@ -1250,11 +1250,11 @@ into one tagged manifest list with `docker buildx imagetools create`, then
 asserts that both architectures resolve under the tag. Tags are applied only
 there, so a tag never points at a half-published pair: if either architecture
 fails to build, no tag moves at all. To add a platform, extend the matrix with
-its runner — nothing else in the job is architecture-specific.
+its runner; nothing else in the job is architecture-specific.
 
 A GHCR package inherits the repository's visibility the first time it is
 published. If the repository is private, so are the packages, and the cluster
-needs a pull Secret — see the chart README.
+needs a pull Secret; see the chart README.
 
 ## Design decisions
 
@@ -1280,7 +1280,7 @@ Choices worth knowing about, and why:
   statement runs, and it never changes afterwards.
 - **Generated Secrets carry no owner reference.** Owner references cannot cross
   namespaces, and `RETAIN` must leave a working credential behind for a role
-  that still exists — so deletion is driven by policy, explicitly.
+  that still exists, so deletion is driven by policy, explicitly.
 - **Identifiers never reach SQL as text.** Every identifier goes through
   `psycopg.sql.Identifier` and every value through a bound parameter or
   `sql.Literal`. Names are validated at admission by CRD patterns and again in

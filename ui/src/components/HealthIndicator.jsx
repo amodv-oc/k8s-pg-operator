@@ -1,5 +1,4 @@
-import { Group, Popover, Stack, Text } from '@mantine/core'
-import { IconCircleCheck, IconCircleX } from '@tabler/icons-react'
+import { Group, Popover, Stack, Text, UnstyledButton } from '@mantine/core'
 
 import { useHealth } from '../lib/queries'
 import { Pill } from './Pill'
@@ -11,9 +10,9 @@ function healthTone(data) {
 }
 
 /**
- * `/readyz`, which is ready only when the Kubernetes API answers *and* all
- * three CRDs are installed. A missing CRD is reported separately from an
- * unreachable cluster because the fix is completely different.
+ * `/readyz`, which is ready only when the Kubernetes API answers *and* every
+ * CRD is installed. A missing CRD is reported separately from an unreachable
+ * cluster because the fix is completely different.
  */
 export function HealthIndicator() {
   const { data } = useHealth()
@@ -21,14 +20,11 @@ export function HealthIndicator() {
   const label = data ? (ok ? 'healthy' : 'degraded') : 'checking'
 
   return (
-    <Popover width={340} position="bottom-end" withArrow shadow="md">
+    <Popover width={340} position="bottom-end">
       <Popover.Target>
-        <Pill
-          tone={healthTone(data)}
-          style={{ cursor: 'pointer' }}
-          leftSection={ok ? <IconCircleCheck size={13} /> : <IconCircleX size={13} />}
-          label={`API ${label}`}
-        />
+        <UnstyledButton aria-label={`State API ${label}: show details`}>
+          <Pill tone={healthTone(data)} label={`API ${label}`} />
+        </UnstyledButton>
       </Popover.Target>
       <Popover.Dropdown>
         <Stack gap="xs">
@@ -44,10 +40,7 @@ export function HealthIndicator() {
               <Text fz="sm" ff="monospace">
                 {plural}
               </Text>
-              <Pill
-                tone={installed ? 'Ready' : 'Failed'}
-                label={installed ? 'installed' : 'missing'}
-              />
+              <Pill tone={installed ? 'Ready' : 'Failed'} label={installed ? 'installed' : 'missing'} />
             </Group>
           ))}
           {data?.detail && (

@@ -1,5 +1,5 @@
 import { Alert, Anchor, Code, Grid, Group, List, Stack, Table, Text } from '@mantine/core'
-import { IconLockAccess, IconSettingsExclamation } from '@tabler/icons-react'
+import { GearSixIcon, LockKeyIcon } from '@phosphor-icons/react'
 import { Link, useParams } from 'react-router-dom'
 
 import { ConditionsTable } from '../components/ConditionsTable'
@@ -13,9 +13,11 @@ import { Panel } from '../components/Panel'
 import { PhaseBadge } from '../components/PhaseBadge'
 import { AdoptedPill, Pill } from '../components/Pill'
 import { RelativeTime } from '../components/RelativeTime'
+import { SectionLabel } from '../components/SectionLabel'
 import { ReplicationsTable } from '../components/ReplicationsTable'
 import { SchemaTable } from '../components/SchemaTable'
 import { TableSkeleton } from '../components/TableSkeleton'
+import { EMPTY } from '../lib/format'
 import { accessTone, retentionTone } from '../lib/phase'
 import { useDatabase } from '../lib/queries'
 
@@ -23,16 +25,12 @@ export function DatabaseDetail() {
   const { namespace, name } = useParams()
   const { data: db, isPending, isError, error } = useDatabase(namespace, name)
 
-  const crumbs = [
-    { label: 'Databases', to: '/databases' },
-    { label: namespace },
-    { label: name },
-  ]
+  const back = { label: 'Databases', to: '/databases' }
 
   if (isError) {
     return (
       <Page>
-        <PageHeader title={name} crumbs={crumbs} mono />
+        <PageHeader title={name} back={back} namespace={namespace} />
         <ErrorState error={error} />
       </Page>
     )
@@ -40,7 +38,7 @@ export function DatabaseDetail() {
   if (isPending || !db) {
     return (
       <Page>
-        <PageHeader title={name} crumbs={crumbs} mono />
+        <PageHeader title={name} back={back} namespace={namespace} />
         <TableSkeleton rows={6} />
       </Page>
     )
@@ -50,13 +48,12 @@ export function DatabaseDetail() {
     <Page>
       <PageHeader
         title={db.name}
-        crumbs={crumbs}
-        mono
-        badge={<PhaseBadge phase={db.phase} size="lg" />}
+        back={back} namespace={namespace}
+        badge={<PhaseBadge phase={db.phase} />}
         subtitle={db.message}
         actions={
           <Text fz="sm" c="dimmed">
-            reconciled <RelativeTime value={db.last_reconciled_at} fz="sm" c="dimmed" />
+            Reconciled <RelativeTime value={db.last_reconciled_at} fz="sm" c="dimmed" />
           </Text>
         }
       />
@@ -65,8 +62,8 @@ export function DatabaseDetail() {
         {db.denied_parameters.length > 0 && (
           <Grid.Col span={12}>
             <Alert
-              color="amber"
-              icon={<IconSettingsExclamation size={18} />}
+              color="yellow"
+              icon={<GearSixIcon size={18} weight="bold" />}
               title="Parameters the managing role was refused"
             >
               <Text fz="xs" mb="xs">
@@ -90,8 +87,8 @@ export function DatabaseDetail() {
         {(db.ungranted_objects.count > 0 || db.unmanageable_owners.length > 0) && (
           <Grid.Col span={12}>
             <Alert
-              color="amber"
-              icon={<IconLockAccess size={18} />}
+              color="yellow"
+              icon={<LockKeyIcon size={18} weight="bold" />}
               title="Objects the group roles cannot use"
             >
               <Text fz="xs" mb="xs">
@@ -156,6 +153,7 @@ export function DatabaseDetail() {
                     <Group gap={6}>
                       <Pill
                         tone={retentionTone(db.retention_policy)}
+                        glyph={false}
                         variant="outline"
                         label={db.retention_policy}
                       />
@@ -168,7 +166,7 @@ export function DatabaseDetail() {
                   value:
                     db.generation == null
                       ? null
-                      : `${db.observed_generation ?? '—'} observed of ${db.generation}`,
+                      : `${db.observed_generation ?? EMPTY} observed of ${db.generation}`,
                 },
               ]}
             />
@@ -182,7 +180,6 @@ export function DatabaseDetail() {
             h="100%"
           >
             <DetailGrid
-              labelWidth={110}
               items={[
                 {
                   label: 'OWNER',
@@ -204,9 +201,9 @@ export function DatabaseDetail() {
                 },
               ]}
             />
-            <Text className="pgop-eyebrow" c="dimmed" mt="lg">
+            <SectionLabel as="h3" mt="lg">
               Extensions
-            </Text>
+            </SectionLabel>
             <Stack mt={6}>
               <ExtensionList database={db} />
             </Stack>
@@ -235,7 +232,7 @@ export function DatabaseDetail() {
           >
             {db.users.length ? (
               <Table.ScrollContainer minWidth={620} type="native">
-                <Table fz="sm" verticalSpacing="xs">
+                <Table verticalSpacing="xs">
                   <Table.Thead>
                     <Table.Tr>
                       <Table.Th>User</Table.Th>

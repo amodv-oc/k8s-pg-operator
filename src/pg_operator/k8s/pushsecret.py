@@ -1,7 +1,7 @@
 """external-secrets.io PushSecret management.
 
 The operator does not talk to AWS Secrets Manager (or any other backend)
-itself — it writes a Kubernetes Secret and then declares a PushSecret so
+itself. It writes a Kubernetes Secret and then declares a PushSecret so
 external-secrets mirrors it outward. That keeps backend credentials and
 provider logic entirely inside external-secrets.
 
@@ -58,7 +58,7 @@ def build_push_secret_metadata(spec: PushSecretSpec) -> dict[str, Any] | None:
     """Wrap ``pushSecret.metadata`` in a PushSecretMetadata envelope.
 
     external-secrets reads this document with the *provider's* decoder, so the
-    body is passed through exactly as written — validating it here would mean
+    body is passed through exactly as written: validating it here would mean
     encoding one provider's schema into a provider-agnostic operator. Returns
     ``None`` when nothing was configured, so the emitted body keeps its
     previous shape and steady state stays a no-op.
@@ -76,7 +76,7 @@ def key_match_regexp(keys: list[str]) -> str:
     """Anchored pattern matching exactly ``keys`` and nothing else.
 
     external-secrets tests the pattern with Go's ``regexp.MatchString``, which
-    is unanchored, so ``^(?:...)$`` is required — bare ``port`` would also
+    is unanchored, so ``^(?:...)$`` is required, because bare ``port`` would also
     select a key named ``export_port``.
     """
     return "^(?:" + "|".join(re.escape(key) for key in keys) + ")$"
@@ -92,8 +92,8 @@ def _data_to_entry(
     entry: dict[str, Any] = {
         "storeRef": {"name": ref.name, "kind": ref.kind},
         # A `remoteKey` on dataTo bundles every matched key into one remote
-        # object written by a single PutSecretValue. The alternative — one
-        # `data` entry per key, each with its own `remoteRef.property` — makes
+        # object written by a single PutSecretValue. The alternative (one
+        # `data` entry per key, each with its own `remoteRef.property`) makes
         # every key an independent read-modify-write of the *same* remote
         # object, with no compare-and-swap. Against an eventually consistent
         # store like AWS Secrets Manager those pushes silently lose each
@@ -136,15 +136,10 @@ def build_push_secret(
         "spec": {
             "updatePolicy": spec.update_policy,
             "deletionPolicy": spec.deletion_policy,
-            "secretStoreRefs": [
-                {"name": ref.name, "kind": ref.kind} for ref in spec.secret_store_refs
-            ],
+            "secretStoreRefs": [{"name": ref.name, "kind": ref.kind} for ref in spec.secret_store_refs],
             "selector": {"secret": {"name": source_secret}},
             "dataTo": [
-                _data_to_entry(
-                    ref, remote_key=remote_key, keys=keys, metadata=metadata
-                )
-                for ref in spec.secret_store_refs
+                _data_to_entry(ref, remote_key=remote_key, keys=keys, metadata=metadata) for ref in spec.secret_store_refs
             ],
         },
     }
@@ -153,9 +148,7 @@ def build_push_secret(
     return body
 
 
-async def apply_push_secret(
-    k8s: K8sClient, settings: Settings, body: dict[str, Any]
-) -> tuple[bool, bool]:
+async def apply_push_secret(k8s: K8sClient, settings: Settings, body: dict[str, Any]) -> tuple[bool, bool]:
     """Create or update a PushSecret. Returns ``(created, changed)``."""
     group, version = split_api_version(str(body["apiVersion"]))
     namespace = body["metadata"]["namespace"]
@@ -207,9 +200,7 @@ async def apply_push_secret(
     return False, True
 
 
-async def delete_push_secret(
-    k8s: K8sClient, api_version: str, namespace: str, name: str
-) -> bool:
+async def delete_push_secret(k8s: K8sClient, api_version: str, namespace: str, name: str) -> bool:
     """Delete a PushSecret. Whether the remote value survives is decided by its
     own ``deletionPolicy``, which defaults to ``None`` (leave it in place)."""
     group, version = split_api_version(api_version)
@@ -229,9 +220,7 @@ async def delete_push_secret(
     return True
 
 
-async def push_secret_status(
-    k8s: K8sClient, api_version: str, namespace: str, name: str
-) -> dict[str, Any] | None:
+async def push_secret_status(k8s: K8sClient, api_version: str, namespace: str, name: str) -> dict[str, Any] | None:
     """Read a PushSecret's status so the operator can surface sync failures."""
     group, version = split_api_version(api_version)
     try:
@@ -264,9 +253,7 @@ async def crd_available(k8s: K8sClient, api_version: str) -> bool:
         if is_not_found(exc):
             return False
         raise
-    return any(
-        entry.name == version and entry.served for entry in (crd.spec.versions or [])
-    )
+    return any(entry.name == version and entry.served for entry in (crd.spec.versions or []))
 
 
 def _metadata_matches(existing: dict[str, Any], desired: dict[str, Any]) -> bool:

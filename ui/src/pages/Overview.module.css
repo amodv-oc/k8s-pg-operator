@@ -1,0 +1,34 @@
+/* One line per entry that needs a look: a glyph, the reference and what is
+   wrong, and the phase pill. The edge on the left is the phase's own colour,
+   as on Runway's presence rows, so the list scans by state as well as by
+   word. On a phone the pill drops under the text. */
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px 12px;
+  padding: 12px 20px 12px 18px;
+  border-top: 1px solid var(--border-hairline);
+  border-left: 2px solid var(--row-edge, transparent);
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  margin-top: 2px;
+}
+
+.text {
+  flex: 1 1 240px;
+  min-width: 0;
+  font: var(--type-small);
+  color: var(--text-body);
+  overflow-wrap: anywhere;
+}
+
+.ref {
+  font-family: var(--font-mono);
+  font-size: var(--text-1);
+  font-weight: var(--weight-semibold);
+}

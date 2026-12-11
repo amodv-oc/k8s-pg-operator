@@ -63,13 +63,10 @@ def validate_identifier(value: str, *, kind: str = "identifier") -> str:
 
     candidate = value.strip()
     if len(candidate.encode()) > MAX_IDENTIFIER_LENGTH:
-        raise InvalidIdentifier(
-            f"{kind} {candidate!r} exceeds {MAX_IDENTIFIER_LENGTH} bytes"
-        )
+        raise InvalidIdentifier(f"{kind} {candidate!r} exceeds {MAX_IDENTIFIER_LENGTH} bytes")
     if not re.fullmatch(r"[a-z_][a-z0-9_$]*", candidate):
         raise InvalidIdentifier(
-            f"{kind} {candidate!r} must match [a-z_][a-z0-9_$]* "
-            "(lowercase, starting with a letter or underscore)"
+            f"{kind} {candidate!r} must match [a-z_][a-z0-9_$]* (lowercase, starting with a letter or underscore)"
         )
     return candidate
 
@@ -88,9 +85,7 @@ def reject_reserved_role_prefix(candidate: str, *, kind: str = "role") -> str:
     """
     for prefix in _RESERVED_ROLE_PREFIXES:
         if candidate.startswith(prefix):
-            raise InvalidIdentifier(
-                f"{kind} {candidate!r} uses the reserved {prefix!r} prefix"
-            )
+            raise InvalidIdentifier(f"{kind} {candidate!r} uses the reserved {prefix!r} prefix")
     return candidate
 
 
@@ -154,9 +149,7 @@ def replication_names(namespace: str, name: str, role_prefix: str = "") -> Repli
     digest = hashlib.sha256(f"{role_prefix}\0{namespace}\0{name}".encode()).hexdigest()[:8]
     readable = _readable(f"{namespace}_{name}")
     subscription = _with_digest(f"pgop_{role_prefix}{readable}", digest)
-    login = reject_reserved_role_prefix(
-        _with_digest(f"{role_prefix}pgop_repl_{readable}", digest), kind="replication login"
-    )
+    login = reject_reserved_role_prefix(_with_digest(f"{role_prefix}pgop_repl_{readable}", digest), kind="replication login")
     return ReplicationNames(
         publication=subscription,
         subscription=subscription,

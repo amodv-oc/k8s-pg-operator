@@ -1,0 +1,78 @@
+/* Copied from Runway (resources/css/tokens/typography.css), which holds the
+   SmartyGrants DevOps design system's values. Change them there first. */
+:root {
+  /* ---- Families ---- */
+  --font-sans:
+    'Bricolage Grotesque', 'Helvetica Neue', Helvetica, Arial,
+    sans-serif; /* universal voice */
+  --font-sans-fallback: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-serif:
+    Lora, 'Iowan Old Style', Georgia, serif; /* ceremony headlines only */
+  --font-script:
+    Kalam, 'Comic Sans MS', cursive; /* personal/handwritten touches only */
+  --font-display:
+    'Faster One', 'Arial Black', Impact, sans-serif; /* the wordmark, and nothing else */
+
+  /* The brief requires monospace for shas and commit ids; the design system ships
+   no mono family, so this uses the platform default stack. */
+  --font-mono:
+    ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* ---- Size scale (semantic, 0..10) ---- */
+  --text-0: 11px; /* uppercase section labels, chip text */
+  --text-1: 13px;
+  --text-2: 14px;
+  --text-3: 16px; /* default body */
+  --text-4: 19px;
+  --text-5: 24px;
+  --text-6: 28px;
+  --text-7: 32px;
+  --text-8: 45px;
+  --text-9: 58px;
+  --text-10: 80px;
+
+  /* ---- Weights ---- */
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* ---- Line heights ---- */
+  --leading-compact: 1.2; /* display, buttons */
+  --leading-normal: 1.5; /* body */
+  --leading-loose: 1.75; /* body large / intro copy */
+
+  /* ---- Tracking ---- */
+  --tracking-normal: -0.01em; /* near-universal */
+  --tracking-flat: 0;
+  --tracking-loose: 0.1em;
+  --tracking-looser: 0.15em; /* uppercase micro labels */
+  --tracking-caps: 0.08em; /* the quiet letterspaced caps on panel sections */
+
+  /* ---- Role aliases ---- */
+  --type-display: var(--weight-semibold) var(--text-10)/var(--leading-compact)
+    var(--font-sans);
+  --type-jumbo: var(--weight-semibold) var(--text-9)/var(--leading-compact)
+    var(--font-sans);
+  --type-hero: var(--weight-semibold) var(--text-8)/var(--leading-compact)
+    var(--font-sans);
+  --type-h1: var(--weight-semibold) var(--text-5)/1.5 var(--font-sans);
+  --type-h2: var(--weight-regular) var(--text-5)/1.5 var(--font-sans);
+  --type-body-large: var(--weight-regular) var(--text-4)/var(--leading-loose)
+    var(--font-sans);
+  --type-body: var(--weight-regular) var(--text-3)/var(--leading-normal)
+    var(--font-sans);
+  --type-small: var(--weight-regular) var(--text-2)/var(--leading-normal)
+    var(--font-sans);
+  --type-micro: var(--weight-regular) var(--text-1)/var(--leading-normal)
+    var(--font-sans);
+  --type-button: var(--weight-semibold) var(--text-3)/var(--leading-compact)
+    var(--font-sans);
+  --type-button-small: var(--weight-semibold)
+    var(--text-2)/var(--leading-compact) var(--font-sans);
+  --type-label-caps: var(--weight-bold) var(--text-1)/var(--leading-normal)
+    var(--font-sans);
+  --type-wordmark: var(--weight-regular) var(--text-6)/1 var(--font-display);
+  --type-section: var(--weight-semibold) var(--text-0)/1.4 var(--font-sans);
+  --type-chip: var(--weight-semibold) var(--text-0)/1.2 var(--font-sans);
+}

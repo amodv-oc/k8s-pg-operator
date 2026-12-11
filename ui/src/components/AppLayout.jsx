@@ -1,200 +1,192 @@
+import { ActionIcon, Anchor, AppShell, Box, Burger, Group, NavLink, Stack, Switch, Text, Tooltip } from '@mantine/core'
+import { useWindowEvent } from '@mantine/hooks'
 import {
-  ActionIcon,
-  AppShell,
-  Box,
-  Burger,
-  Group,
-  Stack,
-  Switch,
-  Text,
-  Tooltip,
-  UnstyledButton,
-  useComputedColorScheme,
-  useMantineColorScheme,
-} from '@mantine/core'
-import { useDisclosure } from '@mantine/hooks'
-import {
-  IconArrowsRightLeft,
-  IconBook,
-  IconDatabase,
-  IconGauge,
-  IconMoon,
-  IconServer2,
-  IconSun,
-  IconUsers,
-} from '@tabler/icons-react'
-import { NavLink as RouterNavLink, Outlet, useLocation } from 'react-router-dom'
+  ArrowsLeftRightIcon,
+  BookOpenIcon,
+  DatabaseIcon,
+  GaugeIcon,
+  HardDrivesIcon,
+  UsersIcon,
+} from '@phosphor-icons/react'
+import { useId, useRef, useState } from 'react'
+import { Link, Outlet, useLocation } from 'react-router-dom'
 
 import { config } from '../lib/config'
-import { useOverview } from '../lib/queries'
 import { useRefresh } from '../lib/refresh'
+import classes from './AppLayout.module.css'
 import { HealthIndicator } from './HealthIndicator'
+import { PillNav } from './PillNav'
 import { Pill } from './Pill'
-import { RefreshFab } from './RefreshFab'
+import { RefreshButton } from './RefreshButton'
+import { ThemeToggle } from './ThemeToggle'
 
 const SECTIONS = [
-  { to: '/', label: 'Overview', icon: IconGauge, exact: true },
-  { to: '/instances', label: 'Instances', icon: IconServer2, kind: 'instances' },
-  { to: '/databases', label: 'Databases', icon: IconDatabase, kind: 'databases' },
-  { to: '/users', label: 'Users', icon: IconUsers, kind: 'users' },
-  { to: '/replications', label: 'Replications', icon: IconArrowsRightLeft, kind: 'replications' },
+  { to: '/', label: 'Overview', icon: GaugeIcon, match: (path) => path === '/' },
+  { to: '/instances', label: 'Instances', icon: HardDrivesIcon },
+  { to: '/databases', label: 'Databases', icon: DatabaseIcon },
+  { to: '/users', label: 'Users', icon: UsersIcon },
+  { to: '/replications', label: 'Replications', icon: ArrowsLeftRightIcon },
 ]
 
-/** The database mark the wordmark sits against. */
-function LogoMark() {
+/** The header's height: --nav-height-xs. AppShell needs it as a number. */
+const HEADER_HEIGHT = 64
+
+/** The auto-refresh switch, and what it is doing, in one place. */
+function LiveSwitch() {
+  const { live, setLive, intervalMs } = useRefresh()
+  const seconds = Math.round(intervalMs / 1000)
   return (
-    <span className="pgop-logo">
-      <svg
-        width="19"
-        height="19"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M4 6a8 3 0 1 0 16 0a8 3 0 1 0 -16 0" />
-        <path d="M4 6v6a8 3 0 0 0 16 0v-6" />
-        <path d="M4 12v6a8 3 0 0 0 16 0v-6" />
-      </svg>
-    </span>
+    <Tooltip label={live ? `Refetching every ${seconds}s` : 'Paused: the figures are as of the last refresh'}>
+      <Switch
+        checked={live}
+        onChange={(event) => setLive(event.currentTarget.checked)}
+        size="sm"
+        label="Auto-refresh"
+        labelPosition="left"
+      />
+    </Tooltip>
   )
 }
 
-function ColorSchemeToggle() {
-  const { setColorScheme } = useMantineColorScheme()
-  const computed = useComputedColorScheme('light', { getInitialValueInEffect: true })
-  const next = computed === 'dark' ? 'light' : 'dark'
-
+/**
+ * Which cluster this tab is pointed at - the one fact in the chrome worth the
+ * ceremony gold - and how fresh the figures are.
+ */
+function ClusterLine() {
+  const { live, intervalMs } = useRefresh()
+  const cluster = config().clusterLabel
   return (
-    <Tooltip label={`Switch to ${next} mode`}>
-      <ActionIcon
-        onClick={() => setColorScheme(next)}
-        aria-label="Toggle colour scheme"
-        size="lg"
-        radius="xl"
-      >
-        {computed === 'dark' ? <IconSun size={17} /> : <IconMoon size={17} />}
+    <Group gap={12} wrap="wrap">
+      {cluster && (
+        <Group gap={8} wrap="nowrap">
+          <Text size="xs" c="dimmed">
+            Cluster
+          </Text>
+          <Pill tone="Gold" label={cluster} />
+        </Group>
+      )}
+      <Text size="xs" c="dimmed">
+        {live
+          ? `The reconciler's status, polled every ${Math.round(intervalMs / 1000)}s`
+          : 'Auto-refresh is paused'}
+      </Text>
+    </Group>
+  )
+}
+
+function DocsLink() {
+  return (
+    <Tooltip label="OpenAPI docs">
+      <ActionIcon component="a" href="/docs" target="_blank" rel="noopener noreferrer" aria-label="OpenAPI docs">
+        <BookOpenIcon size={16} weight="bold" />
       </ActionIcon>
     </Tooltip>
   )
 }
 
+/**
+ * The shell, as Runway draws it. From `sm` up: a sticky header with the
+ * section pills, and the cluster strip under it. Below `sm` the links move
+ * into a menu behind the burger. The switch is CSS only (`hiddenFrom`,
+ * `visibleFrom` and media queries), so nothing re-renders on resize.
+ */
 export function AppLayout() {
-  const [opened, { toggle, close }] = useDisclosure(false)
-  const { live, setLive, intervalMs } = useRefresh()
-  const { data: overview } = useOverview()
   const location = useLocation()
-  const cluster = config().clusterLabel
+  const path = location.pathname
+
+  /*
+   * The menu remembers the page it was opened on rather than a boolean, so
+   * following any link (or going back) closes it without an effect.
+   */
+  const [menuOpenedOn, setMenuOpenedOn] = useState(null)
+  const menuOpened = menuOpenedOn === path
+  const burgerRef = useRef(null)
+  const navbarId = useId()
+
+  const toggleMenu = () => setMenuOpenedOn(menuOpened ? null : path)
+
+  /* Escape closes the menu, unless it is closing something opened on top of it. */
+  useWindowEvent('keydown', (event) => {
+    if (
+      event.key === 'Escape' &&
+      menuOpened &&
+      !event.target.closest?.('[role="menu"], [role="dialog"], [role="listbox"]')
+    ) {
+      setMenuOpenedOn(null)
+      burgerRef.current?.focus()
+    }
+  })
+
+  const links = SECTIONS.map((section) => ({
+    ...section,
+    active: section.match ? section.match(path) : path.startsWith(section.to),
+  }))
 
   return (
     <AppShell
-      header={{ height: 72 }}
-      navbar={{ width: 232, breakpoint: 'sm', collapsed: { mobile: !opened } }}
+      header={{ height: HEADER_HEIGHT }}
+      navbar={{ width: 300, breakpoint: 'sm', collapsed: { desktop: true, mobile: !menuOpened } }}
       padding={0}
+      withBorder={false}
     >
-      <AppShell.Header className="pgop-header" withBorder={false}>
-        <Group h="100%" px={{ base: 'md', md: 'xl' }} justify="space-between" gap="md" wrap="nowrap">
-          <Group gap={14} wrap="nowrap" style={{ flex: 'none' }}>
-            <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
-            <LogoMark />
-            <Group gap={10} align="baseline" wrap="nowrap" visibleFrom="xs">
-              <Text ff="monospace" fz="md" fw={500} style={{ whiteSpace: 'nowrap' }}>
-                pg-operator
-              </Text>
-              {/* Gold, and the only gold in the chrome: which cluster this tab
-                  is pointed at is the one fact worth a ceremony colour. */}
-              {cluster && (
-                <Pill tone="Gold" variant="outline" label={cluster} tt="uppercase" lts="0.1em" />
-              )}
-            </Group>
-          </Group>
-
-          <Group gap="xs" wrap="nowrap" justify="flex-end">
-            <Box visibleFrom="sm">
-              <HealthIndicator />
-            </Box>
-            <Tooltip
-              label={
-                live
-                  ? `Auto-refreshing every ${Math.round(intervalMs / 1000)}s`
-                  : 'Auto-refresh paused'
-              }
-            >
-              <Switch
-                checked={live}
-                onChange={(event) => setLive(event.currentTarget.checked)}
-                size="sm"
-                label="Live"
-                labelPosition="left"
-                aria-label="Toggle auto-refresh"
-                styles={{ label: { fontSize: '0.75rem', fontWeight: 600 } }}
-              />
-            </Tooltip>
-            <Tooltip label="OpenAPI docs">
-              <ActionIcon
-                component="a"
-                href="/docs"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="OpenAPI docs"
-                size="lg"
-                radius="xl"
-              >
-                <IconBook size={17} />
-              </ActionIcon>
-            </Tooltip>
-            <ColorSchemeToggle />
-          </Group>
-        </Group>
+      <AppShell.Header className={classes.header}>
+        <Burger
+          ref={burgerRef}
+          hiddenFrom="sm"
+          opened={menuOpened}
+          onClick={toggleMenu}
+          aria-label="Navigation menu"
+          aria-expanded={menuOpened}
+          aria-controls={navbarId}
+        />
+        <Anchor component={Link} to="/" underline="never" className={classes.wordmark}>
+          PG-OPERATOR
+        </Anchor>
+        <PillNav visibleFrom="sm" label="Main" items={links} className={classes.headerNav} />
+        <span className={classes.spacer} />
+        <Box visibleFrom="sm">
+          <HealthIndicator />
+        </Box>
+        <div className={classes.tools}>
+          <RefreshButton />
+          <DocsLink />
+          <ThemeToggle />
+        </div>
       </AppShell.Header>
 
-      <AppShell.Navbar className="pgop-rail" p="md" withBorder={false}>
-        <Stack gap={4}>
-          {SECTIONS.map(({ to, label, icon: Icon, kind, exact }) => {
-            const active = exact ? location.pathname === to : location.pathname.startsWith(to)
-            const total = kind ? overview?.[kind]?.total : undefined
+      <AppShell.Navbar id={navbarId} className={classes.navbar} mod={{ open: menuOpened }}>
+        <Stack component="nav" aria-label="Main" gap={2}>
+          {links.map((link) => {
+            const Icon = link.icon
             return (
-              <UnstyledButton
-                key={to}
-                component={RouterNavLink}
-                to={to}
-                end={exact}
-                onClick={close}
-                className="pgop-nav-item"
-                data-active={active || undefined}
-              >
-                <Icon size={17} style={{ flex: 'none' }} />
-                <span style={{ flex: 1 }}>{label}</span>
-                {total !== undefined && (
-                  <span className="pgop-numeric" style={{ fontSize: '0.75rem', opacity: 0.75 }}>
-                    {total}
-                  </span>
-                )}
-              </UnstyledButton>
+              <NavLink
+                key={link.to}
+                component={Link}
+                to={link.to}
+                label={link.label}
+                active={link.active}
+                aria-current={link.active ? 'page' : undefined}
+                className={classes.navLink}
+                leftSection={<Icon size={20} weight={link.active ? 'fill' : 'regular'} />}
+              />
             )
           })}
         </Stack>
 
-        {/* What the reconciler is doing, stated once where it cannot be
-            mistaken for a resource's own status. */}
-        <Box className="pgop-note">
-          <Text className="pgop-eyebrow" c="dimmed">
-            Reconciler
-          </Text>
-          <Text fz="sm" c="dimmed" mt="xs" style={{ textWrap: 'pretty' }}>
-            {live
-              ? `Polling every ${Math.round(intervalMs / 1000)}s.`
-              : 'Auto-refresh is paused; the figures are as of the last pass.'}
-          </Text>
-        </Box>
+        <div className={classes.menuFooter}>
+          <ClusterLine />
+          <HealthIndicator />
+          <LiveSwitch />
+        </div>
       </AppShell.Navbar>
 
       <AppShell.Main>
+        <Box visibleFrom="sm" className={classes.strip}>
+          <ClusterLine />
+          <span className={classes.spacer} />
+          <LiveSwitch />
+        </Box>
         <Outlet />
-        <RefreshFab />
       </AppShell.Main>
     </AppShell>
   )

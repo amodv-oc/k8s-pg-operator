@@ -1,0 +1,138 @@
+/* Copied from Runway (resources/css/tokens/dark.css), which holds the
+   SmartyGrants DevOps design system's values. Change them there first. */
+/* The dark theme, and the only place it is defined.
+ *
+ * Almost everything here is a raw-palette override: because components read
+ * semantic aliases and the aliases read the palette, redefining the palette
+ * moves the whole app. The handful of entries below the palette are the roles
+ * that cannot simply follow their colour - white text on an accent fill works
+ * when the fill is dark and fails when the theme makes it light.
+ *
+ * One selector, not two: the dashboard is a React SPA that does not render
+ * without JavaScript, so the inline script in index.html always resolves the
+ * theme and writes data-mantine-color-scheme before the first paint, and
+ * MantineProvider keeps it current from then on. Keying on Mantine's own
+ * attribute means Mantine's scheme-specific rules and these tokens can never
+ * disagree. There is no no-JS path to fall back to.
+ */
+:root[data-mantine-color-scheme='dark'] {
+  color-scheme: dark;
+
+  /* ---- Paper inverts. The canvas is the darkest thing and panels sit above
+     it, so elevation reads as lightness rather than as a shadow. ---- */
+  --paper-0: #1f1c17; /* panels */
+  --paper-1: #15130f; /* page canvas */
+  --paper-2: #26221c; /* quiet inset */
+  --paper-3: #2e2922; /* deeper well */
+
+  --hairline: #332e26;
+  --input-border: #433c31;
+  --line-strong: #554c3e;
+
+  --ink: rgba(255, 255, 255, 0.9);
+  --ink-soft: rgba(255, 255, 255, 0.62);
+  --ink-invert: rgba(0, 0, 0, 0.92);
+  --ink-slate-green: #cfdcd4;
+
+  /* The brand lightens: #006241 on a dark panel is unreadable. */
+  --green-core: #6fd9a8;
+  --green-accent: #4fbf8f;
+  --green-light: #1e3b31; /* the selected wash, now a dark mint */
+  --green-deep: #10231c;
+  --green-uplift: #1a3a30;
+  --green-consent: #4fbf8f;
+
+  --gold: #d9b06a;
+  --gold-light: #8a6f3c;
+  --gold-lightest: #2b2418;
+
+  --red: #ff8178;
+  --yellow: #f0c04a;
+
+  --tint-valid: hsl(160 30% 40% / 18%);
+  --tint-invalid: hsl(4 70% 55% / 12%);
+
+  /* The alpha ladders mean "a step away from the surface", which on a dark
+     surface is a light wash rather than a dark one. */
+  --black-a-06: rgba(255, 255, 255, 0.06);
+  --black-a-10: rgba(255, 255, 255, 0.08);
+  --black-a-20: rgba(255, 255, 255, 0.14);
+  --black-a-30: rgba(255, 255, 255, 0.2);
+
+  /* ---- Roles that cannot follow their colour ---- */
+
+  /* White on the light accent fill reads at 2.3:1, so text on a fill flips
+     to near-black. This one alias covers every filled button, the checkbox
+     tick, and the glyph inside a syncing or failed board cell. */
+  --text-on-accent: var(--ink-invert);
+
+  /* Gold is light enough to be ink on the dark canvas, so promoted text
+     goes back to gold itself rather than the darker light-theme step. */
+  --text-promoted: var(--gold);
+
+  /* --ink-invert flips to near-black here for the light accent fill, which
+     would put near-black words on the dark green band (1.3:1). */
+  --text-on-band: var(--white-a-90);
+  --ink-on-bright: var(--ink-invert);
+  --wordmark-ink: #ebebeb;
+  --cta-fill-text: var(--ink-invert);
+  --cta-invert-fill: var(--paper-2);
+  --cta-invert-text: var(--green-core);
+
+  /* The fill is light here, so its hover lightens rather than darkens
+     (interaction.css holds the light value). */
+  --cta-fill-hover: color-mix(in srgb, var(--cta-fill), white 14%);
+  --surface-strip: var(--paper-3);
+
+  /* An active segment has to be lighter than the trough it sits in, and in
+     dark the panel colour is darker than the inset, so it needs its own step. */
+  --surface-raised: #37312a;
+
+  --surface-danger-tint: #36211e;
+  --surface-warning-tint: #352c17;
+  --scrim: rgba(0, 0, 0, 0.66);
+
+  /* ---- Elevation. A black drop shadow does nothing on a dark surface, so
+     the 1px ring carries the separation and the shadow only deepens it. ---- */
+  --shadow-card:
+    0 0 0 1px var(--border-hairline), 0 1px 2px rgba(0, 0, 0, 0.4),
+    0 6px 16px -6px rgba(0, 0, 0, 0.5);
+  --shadow-tile: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-nav:
+    0 1px 0 var(--border-hairline), 0 4px 16px -10px rgba(0, 0, 0, 0.6);
+  --shadow-modal:
+    0 0 0 1px var(--border-hairline), 0 4px 8px rgba(0, 0, 0, 0.5),
+    0 24px 48px -16px rgba(0, 0, 0, 0.7);
+  --shadow-segment:
+    0 0 0 1px rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-chip:
+    0 0 0 1px var(--border-hairline), 0 1px 2px rgba(0, 0, 0, 0.4),
+    0 8px 20px -8px rgba(0, 0, 0, 0.6);
+
+  /* ---- Data. The ordinal and sequential ramps run the other way: on a dark
+     card "near zero" is the step closest to the card, not the lightest one. ---- */
+  --viz-stage-1: #2f7a5c;
+  --viz-stage-2: #44a177;
+  --viz-stage-3: #5fc294;
+  --viz-stage-4: #8fe3bd;
+
+  --viz-seq-0: #211f1b;
+  --viz-seq-1: #1e3b31;
+  --viz-seq-2: #2a5a47;
+  --viz-seq-3: #367a5e;
+  --viz-seq-4: #449b76;
+  --viz-seq-5: #58bd92;
+  --viz-seq-6: #7fe0b4;
+
+  --viz-healthy: #4fbf8f;
+  --viz-degraded: #e0a63a;
+  --viz-failed: #ff8178;
+  --viz-other: #6e675c;
+
+  --viz-axis: #4a4237;
+  --viz-ink-muted: rgba(255, 255, 255, 0.55);
+
+  --age-fresh: #1e4034;
+  --age-aging: #2a251d;
+  --age-stale: #3a3024;
+}

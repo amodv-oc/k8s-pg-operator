@@ -27,9 +27,7 @@ async def _reconcile(body: kopf.Body, logger: Any) -> str:
         status = build_status(result, instance, obj.get("status"), generation)
         return result.message, status
 
-    return await run_reconcile(
-        kind=KIND_USER, plural=PLURAL_USER, body=body, logger=logger, reconcile=_do
-    )
+    return await run_reconcile(kind=KIND_USER, plural=PLURAL_USER, body=body, logger=logger, reconcile=_do)
 
 
 @kopf.on.create(API_GROUP, API_VERSION, PLURAL_USER)
